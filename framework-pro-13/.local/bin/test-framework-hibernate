@@ -13,7 +13,13 @@ clear_test() {
         sudo rm -- "$drop"
     fi
 }
-case ${1:-prepare} in
+case ${1:-baseline} in
+baseline)
+    [[ ! -e $drop ]] || { echo 'Use reset before a baseline test.'; exit 1; }
+    mkdir -p "$(dirname "$state")"
+    printf '%s %s\n' "$boot" "$(date +%s)" > "$state"
+    echo 'Recorded current session. No power settings changed.'
+    ;;
 prepare)
     "$HOME/.local/bin/setup-framework-resume" check
     grep -qw shutdown /sys/power/disk
@@ -40,5 +46,5 @@ check)
     clear_test
     ;;
 reset) clear_test ;;
-*) echo 'Usage: test-framework-hibernate [prepare|check|reset]'; exit 1 ;;
+*) echo 'Usage: test-framework-hibernate [baseline|prepare|check|reset]'; exit 1 ;;
 esac
