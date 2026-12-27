@@ -2,12 +2,41 @@
 if [ -n "${ZSH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
 set -eu
 state="${XDG_STATE_HOME:-$HOME/.local/state}/hypr-desktop"
-mkdir -p "$state"
+# Elephant only watches application directories present at startup.
+mkdir -p "$state" "${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 start_once() {
     command -v "$1" >/dev/null || return 0
     pgrep -u "$UID" -x "$1" >/dev/null && return 0
     nohup "$@" </dev/null >"$state/$1.log" 2>&1 &
 }
+if [[ ${1:-} == --refresh-launcher ]]; then
+    [[ -n ${WAYLAND_DISPLAY:-} ]] || { echo 'Run from Kitty inside Hyprland.'; exit 1; }
+    for app in walker elephant; do
+        command -v "$app" >/dev/null
+        pkill -TERM -u "$UID" -x "$app" || true
+        for _ in {1..40}; do
+            pgrep -u "$UID" -x "$app" >/dev/null || break
+            sleep 0.1
+        done
+    done
+    start_once elephant
+    found=false
+    for _ in {1..30}; do
+        sleep 0.2
+        if timeout 2 elephant query 'desktopapplications;Screenshot;10' 2>/dev/null | grep -Fq 'Screenshot'; then
+            found=true
+            break
+        fi
+    done
+    start_once walker --gapplication-service
+    if [[ $found == true ]]; then
+        echo 'Elephant found Screenshot. Open Walker with Super+Space.'
+    else
+        echo "Screenshot missing from Elephant. See $state/elephant.log" >&2
+        exit 1
+    fi
+    exit 0
+fi
 if command -v hyprpm >/dev/null && [[ ${1:-} != --installed ]]; then
     hyprpm reload -n >"$state/hyprpm.log" 2>&1 || cat "$state/hyprpm.log" >&2
 fi
