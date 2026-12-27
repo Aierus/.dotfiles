@@ -70,16 +70,7 @@ and the JS debugger, and the existing Arch Rust toolchain. It installs parsers
 and tests actual language server attachment and formatting in temporary projects.
 For shared formatter and linter files see [editor templates](editor-templates/README.md).
 
-| Keys | Action |
-| --- | --- |
-| `,ff`, `,fg`, `,fs`, `,fr`, `,fd` | Find files, project text, symbols, references or diagnostics |
-| `,rn`, `,ca`, `,ih`, `,xx` | Rename, code actions, inlay hints or diagnostics panel |
-| `,fm`, `,ft`, `,ef` | Format, toggle formatting on save or apply ESLint fixes |
-| `,gb`, `,gp`, `,gs` | Toggle blame, preview a hunk or stage a hunk |
-| `,rr`, `,rd`, `,rm` | Rust run targets, debug targets or macro expansion |
-| `,tt`, `,tf`, `,ta`, `,td`, `,ts`, `,to` | Test nearest, file, directory, debug nearest, summary or output |
-| `,db`, `,dc`, `,di`, `,do`, `,du`, `,dq`, `,dv` | Breakpoint, continue, step in, over, out, terminate or toggle debugger UI |
-| `vif`, `vaf`, `vic`, `vac` | Select inner or outer function or class where supported |
+See the [Neovim shortcut reference](Shortcuts.md) for keybindings.
 
 Run Neovim from the project root. Node can launch plain JS and TypeScript
 with erasable syntax. For TSX or framework applications, use the project's
