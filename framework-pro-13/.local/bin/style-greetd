@@ -9,7 +9,11 @@ python - "$src" <<'PY'
 import shlex, subprocess, sys, tomllib
 cfg = tomllib.load(open(sys.argv[1], 'rb'))
 cmd = shlex.split(cfg['default_session']['command'])
-subprocess.run(cmd + ['--dump-config'], stdout=subprocess.DEVNULL, check=True)
+# Tuigreet initializes terminal input even for a configuration dump.
+data = subprocess.check_output(['script', '-qec', shlex.join(cmd + ['--dump-config']), '/dev/null'])
+effective = tomllib.loads(data.decode())
+if effective['session']['command'] != '/usr/bin/start-hyprland':
+    raise SystemExit('Unexpected session command')
 PY
 backup=$(sudo mktemp -d /root/framework-style.XXXXXXXX)
 sudo cp -p "$dst" "$backup/config.toml"
