@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Run as the desktop user. No credential data or serial numbers are read.
+if [ -n "${ZSH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
+set -u
+shopt -s nullglob
+if (( EUID == 0 )); then echo 'Run without sudo to test Firefox user access.'; exit 1; fi
+found=0
+fido=()
+for dev in /sys/bus/usb/devices/*; do
+  [[ -r $dev/idVendor && $(<"$dev/idVendor") == 1050 ]] || continue
+  found=1
+  echo "Yubico USB device 1050:$(<"$dev/idProduct")"
+  hid=0
+  for h in /sys/class/hidraw/*; do
+    [[ $(realpath "$h") == "$(realpath "$dev")/"* ]] || continue
+    hid=1
+    node=/dev/${h##*/}
+    if grep -qx 'E:ID_FIDO_TOKEN=1' "/run/udev/data/c$(cat "$h/dev")" 2>/dev/null; then
+      fido+=("$node")
+      echo "$node (FIDO)"
+    else
+      echo "$node (other HID interface)"
+      continue
+    fi
+    udevadm info -q property -p "$h" | grep -E '^(ID_SECURITY_TOKEN|ID_FIDO_TOKEN|TAGS|CURRENT_TAGS)='
+    if [[ ! -e $node ]]; then echo 'Device node unavailable in this shell.'
+    elif [[ -r $node && -w $node ]]; then echo 'User has read/write access.'
+    else echo 'User lacks read/write access.'; fi
+  done
+  (( hid )) || echo 'No HID interface detected for this key.'
+done
+if (( !found )); then echo 'No Yubico USB device detected. Reinsert directly or try another port.'; exit 2; fi
+if command -v fido2-token >/dev/null; then
+  echo 'FIDO devices visible to this user:'
+  fido2-token -L
+  for node in "${fido[@]}"; do
+    [[ -r $node && -w $node ]] || continue
+    fido2-token -I "$node" | grep -Ei '^(version|extension|option|firmware|pin retries)'
+  done
+else
+  echo 'Optional FIDO diagnostic missing. Install with sudo pacman -S --needed libfido2'
+fi

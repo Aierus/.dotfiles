@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+if [ -n "${ZSH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
+set -euo pipefail
+# This archived template needs local device and boot settings.
+echo "Template only. Review README.md before adapting." >&2
+exit 1
+export LC_ALL=C
+die(){ echo "$*" >&2; exit 1; }
+entry(){
+cat <<'EOF'
+
+# Framework optional FIDO2 boot test
+menuentry 'Arch Linux - YubiKey test (PIN + touch)' --id framework-fido-test {
+    insmod part_gpt
+    insmod fat
+    insmod chain
+    search --no-floppy --fs-uuid --set=root @ESP_UUID@
+    chainloader /EFI/FrameworkTest/yubikey.efi
+}
+EOF
+}
+if [[ ${1:-} == --check ]]; then entry | grub-script-check; exit; fi
+[[ $# == 0 ]] || die 'Unexpected argument'
+dev=/dev/nvme0n1p3
+work=@CANDIDATE_DIR@
+img=/boot/EFI/FrameworkTest/yubikey.efi
+cfg=/boot/grub/custom.cfg
+[[ $(lsblk -dnro UUID "$dev") == @LUKS_UUID@ ]] || die 'Wrong LUKS partition'
+[[ $(findmnt -n -o SOURCE --mountpoint /boot) == /dev/nvme0n1p1 && $(lsblk -dnro UUID /dev/nvme0n1p1) == @ESP_UUID@ ]] || die 'Unexpected EFI partition'
+[[ -e /sys/class/block/$(basename "$(readlink -f /dev/mapper/root)")/slaves/nvme0n1p3 ]] || die 'Unexpected root mapping'
+[[ $(uname -r) == 7.3.11-arch1-2 && -d /usr/lib/modules/7.3.11-arch1-2 ]] || die 'Kernel changed. Rebuild candidate first.'
+[[ $(od -An -tu1 -j4 /sys/firmware/efi/efivars/SecureBoot-* | tr -d '[:space:]') == 0 ]] || die 'Secure Boot state changed'
+sudo -v
+sudo test -s /boot/EFI/Linux/arch-linux.efi
+sudo test -s "$work/test.efi"
+sudo grep -qE '^[[:space:]]*uki([[:space:]]|$)' /boot/grub/grub.cfg || die 'Expected GRUB UKI loader missing'
+sudo grep -qE 'source .*custom.cfg' /boot/grub/grub.cfg || die 'No GRUB custom.cfg support'
+sudo test ! -e "$img" || die 'Test image already exists. No overwrite.'
+sudo test ! -e "$cfg" || die 'Existing custom.cfg found. Leave it intact for review.'
+sudo test ! -e "$cfg.tmp-fido"
+sudo test ! -e "$img.tmp"
+sudo objcopy --dump-section ".linux=$work/check.kernel" "$work/test.efi" "$work/check.efi"
+sudo cmp "$work/check.kernel" /boot/vmlinuz-linux || die 'Candidate kernel mismatch'
+sudo rm "$work/check.kernel" "$work/check.efi"
+available=$(sudo df -B1 --output=avail /boot | tail -1)
+needed=$(sudo stat -c %s "$work/test.efi")
+(( available > needed + 67108864 )) || die 'Insufficient free space on /boot'
+entry | grub-script-check
+mapfile -t keys < <(fido2-token -L | awk '/vendor=0x1050, product=0x0407/ {sub(/:$/, "", $1);print $1}')
+[[ ${#keys[@]} == 1 && ${keys[0]} =~ ^/dev/hidraw[0-9]+$ ]] || die 'Connect exactly one matching YubiKey'
+slots=$(sudo systemd-cryptenroll "$dev")
+echo "$slots"
+grep -Eq '^[[:space:]]*0[[:space:]]+password' <<< "$slots" || die 'Password slot 0 missing'
+echo 'Verify your disk passphrase (slot 0).'
+sudo cryptsetup open --test-passphrase --type luks2 --key-slot 0 --disable-external-tokens "$dev"
+if ! grep -qi fido2 <<< "$slots"; then
+  echo 'This adds a PIN-and-touch YubiKey slot and a separate GRUB test entry.'
+  echo 'Use the laptop keyboard for ENROLL, the disk passphrase and the FIDO2 PIN.'
+  echo 'A touch at a text prompt can type an OTP and use up a PIN attempt.'
+  echo 'If unsure of your FIDO2 PIN, cancel with Ctrl+C. Do not guess.'
+  read -r -p 'Type ENROLL on your keyboard to continue: ' answer
+  [[ $answer == ENROLL ]] || exit 1
+  echo 'At the security token PIN prompt, type your existing FIDO2 PIN and press Enter.'
+  echo 'Touch only when the key flashes for confirmation, outside the PIN prompt.'
+  sudo systemd-cryptenroll --fido2-device="${keys[0]}" --fido2-with-client-pin=yes --fido2-with-user-presence=yes --fido2-with-user-verification=no "$dev"
+fi
+sudo systemd-cryptenroll "$dev"
+echo 'Testing token only. Type your FIDO2 PIN on the keyboard. Touch only for the separate presence request.'
+sudo cryptsetup open --type luks2 --test-passphrase --token-only --token-type systemd-fido2 --tries 1 "$dev"
+sudo mkdir -p /boot/EFI/FrameworkTest
+sudo cp "$work/test.efi" "$img.tmp"
+sudo cmp "$work/test.efi" "$img.tmp"
+entry | sudo tee "$cfg.tmp-fido" >/dev/null
+sudo grub-script-check "$cfg.tmp-fido"
+sudo mv -n "$img.tmp" "$img"
+sudo mv -n "$cfg.tmp-fido" "$cfg"
+sudo sync -f /boot
+sudo cmp "$work/test.efi" "$img"
+entry | sudo cmp - "$cfg"
+echo 'Test entry ready. Original image, GRUB default and password slot retained.'
