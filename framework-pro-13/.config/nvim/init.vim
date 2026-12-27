@@ -176,6 +176,10 @@ let g:javascript_plugin_ngdoc = 1
 let g:airline#extensions#tabline#enabled = 1
 let g:airline#extensions#ale#enabled = 1
 let g:airline_powerline_fonts = 1
+" Keep full mode names when Hyprland tiles the terminal below 79 columns.
+if !empty(globpath(&runtimepath, 'autoload/airline/parts.vim'))
+  call airline#parts#define_minwidth('mode', 0)
+endif
 
 " python highlight all
 let g:python_highlight_all = 1
