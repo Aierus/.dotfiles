@@ -49,6 +49,8 @@ local menu        = "hyprlauncher"
 -- Or execute your favorite apps at launch like this:
 --
 hl.on("hyprland.start", function () 
+  -- Direct sessions need WAYLAND_DISPLAY in the systemd user environment.
+  hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY && systemctl --user start hyprpolkitagent.service")
   hl.exec_cmd(terminal) 
   hl.exec_cmd("waybar & firefox")
 end)
