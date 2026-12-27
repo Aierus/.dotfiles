@@ -29,3 +29,21 @@ After a normal reboot run `~/.local/bin/setup-btrfs-swap check`. The only
 active swap should be /swap/swapfile. This reports its current resume offset.
 Recheck the offset after recreating or moving the file. Hibernation needs
 separate resume configuration and testing for both kernel images.
+
+## Lid sleep and low battery
+
+After testing both resume entries, run `~/.local/bin/setup-framework-sleep`
+with the lid open. It checks encrypted swap and Hypridle, backs up UPower,
+and reloads logind without ending the session. Undocked lid closure requests
+suspend followed by hibernation after two hours on AC or battery. While
+suspended, systemd can hibernate sooner on a low-battery wake. While awake,
+UPower requests hibernation at 5% (critical at 10%, low at 20%). Docked lid
+closure is ignored. Hypridle continues to lock before sleep.
+
+For a short test, save work, disconnect external displays and run
+`~/.local/bin/setup-framework-sleep test`. Close the lid within five minutes
+and leave it closed through the 90-second delay and power-off. After resume
+run `~/.local/bin/setup-framework-sleep check` to remove the temporary delay
+and review the sleep journal. The override also expires after five minutes
+of awake time. Use `~/.local/bin/setup-framework-sleep restore` to undo the
+lid and battery changes without changing swap or boot settings.

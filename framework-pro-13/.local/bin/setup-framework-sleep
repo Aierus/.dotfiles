@@ -1,0 +1,174 @@
+#!/usr/bin/bash
+if [ -n "${ZSH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
+set -euo pipefail
+mode=${1:-install}
+case "$mode" in
+    install|test|check)
+        "$HOME/.local/bin/setup-framework-resume" check
+        pgrep -u "$UID" -x hypridle >/dev/null || { echo "Start Hypridle before enabling lid sleep."; exit 1; }
+        command -v hyprlock >/dev/null ;;
+    restore) ;;
+    *) echo 'Usage: setup-framework-sleep [install|check|test|restore]'; exit 1 ;;
+esac
+exec sudo /usr/bin/python -I - "$mode" <<'PY'
+from pathlib import Path
+import fcntl, os, re, subprocess, sys, tempfile
+
+os.environ.update(PATH='/usr/bin:/usr/sbin', LC_ALL='C')
+mode = sys.argv[1]
+lock = open('/run/framework-sleep.lock', 'w')
+fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+lid = Path('/etc/systemd/logind.conf.d/80-framework-sleep.conf')
+sleep = Path('/etc/systemd/sleep.conf.d/80-framework-sleep.conf')
+power = Path('/etc/UPower/UPower.conf')
+trial = Path('/run/systemd/sleep.conf.d/99-framework-short-test.conf')
+backup = Path('/root/framework-sleep-original')
+lid_text = """[Login]
+HandleLidSwitch=suspend-then-hibernate
+HandleLidSwitchExternalPower=suspend-then-hibernate
+HandleLidSwitchDocked=ignore
+"""
+sleep_text = """[Sleep]
+AllowSuspendThenHibernate=yes
+HibernateDelaySec=2h
+HibernateOnACPower=yes
+"""
+test_text = '[Sleep]\nHibernateDelaySec=90s\n'
+login = ['org.freedesktop.login1','/org/freedesktop/login1','org.freedesktop.login1.Manager']
+
+def require(ok, msg):
+    if not ok:
+        raise SystemExit(msg)
+
+def out(*args):
+    return subprocess.check_output(args, text=True).strip()
+
+def run(*args):
+    subprocess.run(args, check=True)
+
+def write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as f:
+        tmp = Path(f.name)
+        try:
+            f.write(text)
+            f.flush()
+            os.fchmod(f.fileno(), path.stat().st_mode & 0o777 if path.exists() else 0o644)
+            os.fsync(f.fileno())
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+def policy(text):
+    for key, value in {'UsePercentageForPolicy':'true','PercentageLow':'20.0',
+                       'PercentageCritical':'10.0','PercentageAction':'5.0',
+                       'CriticalPowerAction':'Hibernate'}.items():
+        text, count = re.subn('^'+key+'=.*$', key+'='+value, text, flags=re.M)
+        require(count==1, 'Review UPower setting '+key)
+    return text
+
+def settings(text):
+    return dict(line.strip().split('=',1) for line in text.splitlines()
+                if '=' in line and not line.startswith(('#',';')))
+
+def refresh():
+    run('systemctl','reload','systemd-logind.service')
+    run('systemctl','restart','upower.service')
+
+def delay_check():
+    actual = settings(out('systemd-analyze','cat-config','--tldr','systemd/sleep.conf'))
+    expected = settings(sleep_text)
+    if trial.exists():
+        expected['HibernateDelaySec']='90s'
+    for key,value in expected.items():
+        require(actual.get(key)==value, 'Conflicting systemd sleep setting: '+key)
+    print('Suspend delay on battery and AC:',expected['HibernateDelaySec'])
+
+def check():
+    delay_check()
+    for key,value in settings(lid_text).items():
+        require(out('busctl','get-property',*login,key)=='s "'+value+'"', 'Unexpected logind setting: '+key)
+    require(out('busctl','call',*login,'CanSuspendThenHibernate')=='s "yes"', 'Suspend-then-hibernate unavailable.')
+    action=out('busctl','call','org.freedesktop.UPower','/org/freedesktop/UPower','org.freedesktop.UPower','GetCriticalAction')
+    require(action.lower()=='s "hibernate"', 'UPower reports '+action)
+    require(policy(power.read_text())==power.read_text(), 'UPower thresholds differ.')
+    print('Verified lid policy, docked exception and UPower hibernation at 5%.')
+    inhibitors=out('systemd-inhibit','--list','--no-pager','--no-legend')
+    for line in inhibitors.splitlines():
+        if 'handle-lid-switch' in line:
+            print('Another application has lid control:',line)
+
+def restore():
+    write(power, (backup/'UPower.conf').read_text())
+    lid.unlink(missing_ok=True)
+    sleep.unlink(missing_ok=True)
+    if not (backup/'enabled').exists():
+        run('systemctl','disable','upower.service')
+    refresh()
+
+for path in [lid,sleep,power,trial,backup]:
+    require(not path.is_symlink(), 'Unexpected symlink: '+str(path))
+if mode=='restore':
+    require((backup/'UPower.conf').is_file(), 'No backup found.')
+    require(lid.read_text()==lid_text and sleep.read_text()==sleep_text and
+            power.read_text()==policy((backup/'UPower.conf').read_text()), 'Settings changed. Review before restoring.')
+    if trial.exists() and trial.read_text()==test_text:
+        trial.unlink()
+    restore()
+    print('Previous power settings restored.')
+    sys.exit()
+if mode=='check':
+    if trial.exists() and trial.read_text()==test_text:
+        trial.unlink()
+        print('Removed the temporary delay.')
+    check()
+    run('journalctl','-b','--no-pager','-u','systemd-suspend-then-hibernate.service','-n','14')
+    sys.exit()
+require('open' in Path('/proc/acpi/button/lid/LID0/state').read_text(), 'Open the lid first.')
+require(int(Path('/sys/class/power_supply/BAT1/capacity').read_text())>10, 'Charge the battery above 10% first.')
+require(not trial.exists(), 'Short test is already active. Wait up to five minutes.')
+if mode=='test':
+    check()
+    # The sleep service reads this override at startup. Expire it even if the terminal closes.
+    trial.parent.mkdir(parents=True,exist_ok=True)
+    run('systemd-run','--quiet','--collect','--on-active=5min','--timer-property=AccuracySec=1s',
+        '/usr/bin/rm','-f',str(trial))
+    write(trial,test_text)
+    try:
+        delay_check()
+    except BaseException:
+        trial.unlink(missing_ok=True)
+        raise
+    print('Close the lid within five minutes. Leave it closed until power-off, then open and power on.')
+    sys.exit()
+if lid.exists() or sleep.exists():
+    require(lid.exists() and sleep.exists() and lid.read_text()==lid_text and sleep.read_text()==sleep_text,
+            'Existing drop-ins differ. Review them first.')
+    check()
+    sys.exit()
+original=power.read_text()
+updated=policy(original)
+enabled=subprocess.run(['systemctl','is-enabled','--quiet','upower.service']).returncode==0
+if backup.exists():
+    require((backup/'UPower.conf').read_text()==original and (backup/'enabled').exists()==enabled,
+            'Earlier backup differs. Review /root/framework-sleep-original.')
+else:
+    backup.mkdir(mode=0o700)
+    write(backup/'UPower.conf',original)
+    if enabled:
+        (backup/'enabled').touch()
+print('Backup:',backup,flush=True)
+try:
+    write(sleep,sleep_text)
+    write(lid,lid_text)
+    write(power,updated)
+    if not enabled:
+        run('systemctl','enable','upower.service')
+    refresh()
+    check()
+except BaseException:
+    print('Verification failed. Restoring previous settings.',flush=True)
+    restore()
+    raise
+print('Installed. No reboot required.')
+PY
