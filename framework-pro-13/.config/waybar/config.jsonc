@@ -19,7 +19,7 @@
   "cpu": {"interval": 3, "format": "💻 {usage}%"},
   "memory": {
     "interval": 3,
-    "format": "🧠 {percentage}%",
+    "format": "🐏 {percentage}%",
     "tooltip-format": "RAM  {used:.1f} / {total:.1f} GiB used\nAvailable  {avail:.1f} GiB",
     "states": {"warning": 80, "critical": 90}
   },
