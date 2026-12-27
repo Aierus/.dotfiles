@@ -4,8 +4,8 @@
   "height": 22,
   "spacing": 0,
   "reload_style_on_change": true,
-  "modules-left": ["hyprland/workspaces", "cpu", "temperature", "memory", "group/spotify"],
-  "modules-right": ["group/volume", "network", "clock#date", "battery", "clock#time"],
+  "modules-left": ["hyprland/workspaces", "cpu", "temperature", "memory"],
+  "modules-right": ["group/spotify", "group/volume", "network", "clock#date", "battery", "clock#time"],
   "hyprland/workspaces": {
     "format": "{icon}",
     "format-icons": {
@@ -32,7 +32,7 @@
   },
   "group/spotify": {
     "orientation": "horizontal",
-    "drawer": { "transition-duration": 140, "reveal-delay": 120 },
+    "drawer": { "transition-duration": 140, "reveal-delay": 120, "transition-left-to-right": false },
     "modules": ["mpris", "custom/previous", "cffi/spotify-seek", "custom/next"]
   },
   "mpris": {

@@ -21,26 +21,26 @@ window#waybar { background: #1d2021; color: #d5c4a1; }
 #workspaces button:hover { background: #504945; }
 #workspaces button.active { background: #fb4934; color: #1d2021; font-weight: bold; }
 #workspaces button.urgent, #battery.critical { background: #cc241d; color: #fbf1c7; }
-#network, #clock, #battery { padding: 0 12px; }
+#temperature, #mpris, #pulseaudio, #network, #clock, #battery { padding: 0 5px; }
 #cpu { color: #fb4934; padding: 0 5px 0 12px; }
-#temperature { color: #fabd2f; padding: 0 5px; }
+#temperature { color: #fabd2f; }
 #memory { color: #83a598; padding: 0 12px 0 5px; }
 #memory.warning { color: #fabd2f; }
 #memory.critical { color: #fb4934; }
 #network, #clock.date { color: #a89984; }
 #battery { color: #8ec07c; }
-#clock.time { background: #8ec07c; color: #1d2021; font-weight: bold; }
+#clock.time { padding-right: 12px; background: #8ec07c; color: #1d2021; font-weight: bold; }
 tooltip { background: #282828; color: #ebdbb2; }
 tooltip label { padding: 6px 10px; }
 
 /* Keep both drawers within the 22px bar. */
-#pulseaudio { color: #d5c4a1; padding: 0 6px; }
+#pulseaudio { color: #d5c4a1; }
 #pulseaudio.muted { color: #a89984; }
 #mpris, #custom-previous, #custom-next {
   font-family: "EnvyCodeR Nerd Font Mono", "Noto Color Emoji", monospace;
   color: #b8bb26;
-  padding: 0 6px;
 }
+#custom-previous, #custom-next { padding: 0 5px; }
 #mpris.paused { color: #a89984; }
 #mpris:hover, #custom-previous:hover, #custom-next:hover, #pulseaudio:hover {
   background: #3c3836;
