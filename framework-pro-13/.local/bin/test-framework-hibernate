@@ -1,0 +1,44 @@
+#!/usr/bin/bash
+if [ -n "${ZSH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
+set -euo pipefail
+dir=/run/systemd/sleep.conf.d
+drop=$dir/99-framework-hibernate-test.conf
+state="${XDG_STATE_HOME:-$HOME/.local/state}/framework-hibernate-test"
+boot=$(cat /proc/sys/kernel/random/boot_id)
+config='[Sleep]
+HibernateMode=shutdown'
+clear_test() {
+    if [[ -e $drop ]]; then
+        [[ $(cat "$drop") == "$config" ]] || { echo 'Unexpected drop-in contents. Leaving it alone.'; return 1; }
+        sudo rm -- "$drop"
+    fi
+}
+case ${1:-prepare} in
+prepare)
+    "$HOME/.local/bin/setup-framework-resume" check
+    grep -qw shutdown /sys/power/disk
+    [[ ! -e $drop && ! -L $drop ]] || { echo 'Test already configured. Use check or reset.'; exit 1; }
+    mkdir -p "$(dirname "$state")"
+    sudo mkdir -p "$dir"
+    printf '%s\n' "$config" | sudo /usr/bin/bash -c 'set -Ce; cat > "$1"' _ "$drop"
+    if ! systemd-analyze cat-config --tldr systemd/sleep.conf | awk -F= '/^HibernateMode=/ {m=$2} END {exit m!="shutdown"}'; then
+        clear_test
+        echo 'Could not verify shutdown mode.'
+        exit 1
+    fi
+    printf '%s %s\n' "$boot" "$(date +%s)" > "$state"
+    echo 'Temporary shutdown mode prepared. Save your work, then run systemctl hibernate.'
+    ;;
+check)
+    read -r prior since < "$state"
+    if [[ $prior == "$boot" ]]; then
+        echo 'Same kernel session. Check for a successful restore or a rollback below.'
+    else
+        echo 'Fresh boot. The previous session was not restored.'
+    fi
+    journalctl -b "${prior//-/}" --since "@$since" --no-pager -g 'PM: (Image saving done|hibernation: (entry|exit|hibernation|Wrote|Wakeup|Image|Read)|Image restored)|systemd-sleep|ring .*timeout|Power key pressed|Failed to hibernate' -n 22 || true
+    clear_test
+    ;;
+reset) clear_test ;;
+*) echo 'Usage: test-framework-hibernate [prepare|check|reset]'; exit 1 ;;
+esac
