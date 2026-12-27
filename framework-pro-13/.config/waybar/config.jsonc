@@ -4,7 +4,7 @@
   "height": 22,
   "spacing": 0,
   "reload_style_on_change": true,
-  "modules-left": ["hyprland/workspaces", "cpu"],
+  "modules-left": ["hyprland/workspaces", "cpu", "memory"],
   "modules-right": ["network", "clock#date", "battery", "clock#time"],
   "hyprland/workspaces": {
     "format": "{icon}",
@@ -17,6 +17,12 @@
     "sort-by-number": true
   },
   "cpu": {"interval": 3, "format": "💻 {usage}%"},
+  "memory": {
+    "interval": 3,
+    "format": "🧠 {percentage}%",
+    "tooltip-format": "RAM  {used:.1f} / {total:.1f} GiB used\nAvailable  {avail:.1f} GiB",
+    "states": {"warning": 80, "critical": 90}
+  },
   "network": {
     "format-wifi": "{icon} {signalStrength}%",
     "format-icons": ["🔴", "🟠", "🟡", "📶"],
