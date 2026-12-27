@@ -6,4 +6,4 @@ Exec=/home/andy/.local/bin/screenshot-area --launcher
 Icon=applets-screenshooter
 Terminal=false
 Categories=Utility;
-Keywords=Screenshot;Screen capture;Region;Area;Snip;Grim;Slurp;
+Keywords=Screen capture;Region;Area;Snip;Grim;Slurp;
