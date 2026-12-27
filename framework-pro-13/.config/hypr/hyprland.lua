@@ -90,14 +90,14 @@ hl.env("HYPRCURSOR_SIZE", "24")
 -- Refer to https://wiki.hypr.land/configuring/core/config-options/
 hl.config({
     general = {
-        gaps_in  = 1,
+        gaps_in  = 3,
         gaps_out = 0,
 
-        border_size = 0,
+        border_size = 1,
 
         col = {
             active_border   = { colors = {"rgba(fabd2fff)", "rgba(fe8019ff)"}, angle = 45 },
-            inactive_border = "rgba(504945ff)",
+            inactive_border = "rgba(50494500)",
         },
 
         -- Set to true to enable resizing windows by clicking and dragging on borders and gaps
@@ -375,7 +375,7 @@ hl.config({
     dwindle={force_split=2, default_split_ratio=1.0}
 })
 hl.window_rule({name="work-tiles",match={float=false},no_shadow=true})
-hl.window_rule({name="work-floats",match={float=true},border_size=4,rounding=6})
+hl.window_rule({name="work-floats",match={float=true},rounding=6})
 hl.window_rule({name="work-utilities",match={class="(?i)^(systemsettings|org.kde.systemsettings|pavucontrol|mullvad vpn|mullvad-vpn|vlc|org.videolan.VLC)$"},float=true})
 
 local bind, dsp = hl.bind, hl.dsp
