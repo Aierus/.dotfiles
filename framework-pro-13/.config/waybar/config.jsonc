@@ -4,7 +4,7 @@
   "height": 22,
   "spacing": 0,
   "reload_style_on_change": true,
-  "modules-left": ["hyprland/workspaces", "cpu", "memory"],
+  "modules-left": ["hyprland/workspaces", "cpu", "temperature", "memory"],
   "modules-right": ["network", "clock#date", "battery", "clock#time"],
   "hyprland/workspaces": {
     "format": "{icon}",
@@ -17,6 +17,13 @@
     "sort-by-number": true
   },
   "cpu": {"interval": 3, "format": "💻 {usage}%"},
+  "temperature": {
+    "hwmon-name": "k10temp",
+    "input-filename": "temp1_input",
+    "interval": 3,
+    "format": "🌡️ {temperatureC}°C",
+    "tooltip-format": "CPU (Tctl)  {temperatureC}°C"
+  },
   "memory": {
     "interval": 3,
     "format": "🐏 {percentage}%",

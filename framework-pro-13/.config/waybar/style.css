@@ -21,9 +21,10 @@ window#waybar { background: #1d2021; color: #d5c4a1; }
 #workspaces button:hover { background: #504945; }
 #workspaces button.active { background: #fb4934; color: #1d2021; font-weight: bold; }
 #workspaces button.urgent, #battery.critical { background: #cc241d; color: #fbf1c7; }
-#cpu, #memory, #network, #clock, #battery { padding: 0 12px; }
-#cpu { color: #fb4934; }
-#memory { color: #83a598; }
+#network, #clock, #battery { padding: 0 12px; }
+#cpu { color: #fb4934; padding: 0 5px 0 12px; }
+#temperature { color: #fabd2f; padding: 0 5px; }
+#memory { color: #83a598; padding: 0 12px 0 5px; }
 #memory.warning { color: #fabd2f; }
 #memory.critical { color: #fb4934; }
 #network, #clock.date { color: #a89984; }
