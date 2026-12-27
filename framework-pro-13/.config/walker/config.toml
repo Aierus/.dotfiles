@@ -1,0 +1,5 @@
+theme = "gruvbox"
+
+[providers]
+default = ["desktopapplications", "calc"]
+empty = ["desktopapplications"]

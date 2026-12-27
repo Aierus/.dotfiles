@@ -36,7 +36,7 @@ hl.monitor({
 -- Set programs that you use
 local terminal    = "kitty"
 local fileManager = "dolphin"
-local menu        = "hyprlauncher"
+local menu        = "if pgrep -u $(id -u) -x elephant >/dev/null && command -v walker >/dev/null; then walker || hyprlauncher; else hyprlauncher; fi"
 
 
 -------------------
@@ -51,7 +51,8 @@ local menu        = "hyprlauncher"
 hl.on("hyprland.start", function () 
   -- Direct sessions need WAYLAND_DISPLAY in the systemd user environment.
   hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY && systemctl --user start hyprpolkitagent.service")
-  hl.exec_cmd(terminal) 
+  hl.exec_cmd("$HOME/.local/bin/start-hypr-desktop")
+  hl.exec_cmd(terminal)
   hl.exec_cmd("waybar & firefox")
 end)
 
@@ -459,3 +460,31 @@ bind("SUPER + SPACE",dsp.exec_cmd(menu))
 bind("SUPER + Q",dsp.window.close())
 bind("SUPER + B",dsp.exec_cmd("firefox"))
 bind("SUPER + N",dsp.exec_cmd("kitty nvim"))
+
+-- Hyprshell owns Super+Tab. Resolve Hyprspace at dispatch time after hyprpm loads.
+if hl.plugin and hl.plugin.overview then
+    hl.config({plugin = {overview = {
+        panelColor = "#1d2021", panelBorderColor = "#504945",
+        workspaceActiveBackground = "#3c3836", workspaceActiveBorder = "#fabd2f",
+        centerAligned = true, disableGestures = true,
+    }}})
+end
+
+local function overview(action)
+    return function()
+        local plugin = hl.plugin and hl.plugin.overview
+        if plugin and plugin[action] then
+            plugin[action]()
+        elseif action ~= "close" then
+            hl.exec_cmd("notify-send 'Hyprspace is not loaded' 'Check hyprpm list'")
+        end
+    end
+end
+
+bind("SUPER + SHIFT + SPACE", overview("toggle"))
+bind("SUPER + CTRL + UP", overview("open"))
+bind("SUPER + CTRL + DOWN", overview("close"))
+bind("SUPER + ESCAPE", overview("close"))
+hl.gesture({fingers = 3, direction = "up", action = overview("open")})
+hl.gesture({fingers = 3, direction = "down", action = overview("close")})
+bind("SUPER + L", dsp.exec_cmd("pgrep -u $(id -u) -x hyprlock || hyprlock || notify-send 'Screen lock failed'"))

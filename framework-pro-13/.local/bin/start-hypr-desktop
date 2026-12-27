@@ -1,0 +1,19 @@
+#!/usr/bin/bash
+if [ -n "${ZSH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
+set -eu
+state="${XDG_STATE_HOME:-$HOME/.local/state}/hypr-desktop"
+mkdir -p "$state"
+start_once() {
+    command -v "$1" >/dev/null || return 0
+    pgrep -u "$UID" -x "$1" >/dev/null && return 0
+    nohup "$@" </dev/null >"$state/$1.log" 2>&1 &
+}
+if command -v hyprpm >/dev/null && [[ ${1:-} != --installed ]]; then
+    hyprpm reload -n >"$state/hyprpm.log" 2>&1 || cat "$state/hyprpm.log" >&2
+fi
+start_once elephant
+start_once walker --gapplication-service
+start_once hyprshell -c "$HOME/.config/hyprshell/config.json" run
+if [[ -f "$state/lock-tested" ]] && command -v hyprlock >/dev/null; then
+    start_once hypridle
+fi

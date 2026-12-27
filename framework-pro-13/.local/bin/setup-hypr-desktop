@@ -1,0 +1,68 @@
+#!/usr/bin/bash
+if [ -n "${ZSH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
+set -euo pipefail
+[[ $UID != 0 && -n ${WAYLAND_DISPLAY:-} ]] && hyprctl version >/dev/null || {
+    echo 'Run from Kitty as your normal user inside Hyprland.'; exit 1;
+}
+state="${XDG_STATE_HOME:-$HOME/.local/state}/hypr-desktop"
+mkdir -p "$state"
+sudo pacman -S --needed base-devel git hyprpm hypridle hyprlock cmake ninja meson
+hyprctl reload
+if [[ ! -f "$state/lock-tested" ]]; then
+    [[ -r /etc/pam.d/hyprlock || -r /etc/pam.d/system-auth ]] || exit 1
+    echo 'Test Hyprlock now. Unlock with your Linux password.'
+    read -rp 'Press Enter to lock, or Ctrl+C to stop. ' _
+    hyprlock
+    read -rp 'Did password unlock work? Type yes to enable idle locking. ' answer
+    if [[ $answer == yes ]]; then touch "$state/lock-tested"; fi
+fi
+"$HOME/.local/bin/start-hypr-desktop" --installed
+install_apps() (
+    set -e
+    if command -v paru >/dev/null; then helper=paru
+    elif command -v yay >/dev/null; then helper=yay
+    else
+        tmp=$(mktemp -d)
+        trap 'rm -rf "$tmp"' EXIT
+        git clone --depth 1 https://aur.archlinux.org/yay.git "$tmp/yay"
+        cd "$tmp/yay"
+        cat PKGBUILD
+        read -rp 'Review the AUR recipe above. Build temporary yay? [y/N] ' answer
+        [[ $answer == [yY] ]] || exit 1
+        makepkg -s
+        pkg=$(makepkg --packagelist | grep '/yay-[0-9]' | head -1)
+        bsdtar -xf "$pkg" usr/bin/yay
+        helper="$PWD/usr/bin/yay"
+    fi
+    "$helper" -S --needed hyprshell walker elephant elephant-desktopapplications elephant-providerlist elephant-calc
+)
+failed=0
+set +e
+install_apps
+rc=$?
+set -e
+if (( rc )); then echo 'Launcher or switcher installation incomplete.'; failed=1; fi
+if ! hyprshell -c "$HOME/.config/hyprshell/config.json" config check; then failed=1; fi
+install_overview() {
+    hyprpm update || return 1
+    if ! hyprpm list | grep -i 'hyprspace' >/dev/null; then
+        hyprpm add https://github.com/KZDKM/Hyprspace || return 1
+    fi
+    hyprpm enable Hyprspace || return 1
+    hyprpm reload -n
+}
+if ! install_overview; then echo 'Hyprspace setup failed. Check build output and Hyprland compatibility.'; failed=1; fi
+hyprctl reload
+"$HOME/.local/bin/start-hypr-desktop" --installed
+sleep 2
+if ! hyprctl plugin list | grep -i hyprspace; then echo 'Hyprspace is not loaded.'; failed=1; fi
+for service in elephant walker hyprshell hypridle; do
+    if ! pgrep -u "$UID" -x "$service" >/dev/null; then
+        echo "$service is not running. Check $state/$service.log"
+        failed=1
+    fi
+done
+errors=$(hyprctl configerrors)
+if [[ -n "$errors" ]]; then echo "$errors"; failed=1; fi
+if (( failed )); then echo 'Setup incomplete. Review the messages above.'; exit 1; fi
+echo 'Desktop processes and Hyprspace are running. Try Super+Space and Super+Shift+Space.'
