@@ -7,11 +7,13 @@ firefox
 fzf
 git
 github-cli
+grim
 grub
 hyprland
 hyprlauncher
 kitty
 libfido2
+libnotify
 lsd
 mkinitcpio
 neovim
@@ -24,6 +26,7 @@ ranger
 ripgrep
 rust-analyzer
 sddm
+slurp
 systemd
 tig
 ttf-envycoder-nerd

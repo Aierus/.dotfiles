@@ -1,0 +1,27 @@
+#!/usr/bin/bash
+set -euo pipefail
+umask 077
+dir="$HOME/Screenshots"
+if [[ ${1:-} == --launcher ]]; then sleep 0.25; fi
+# Escape cancels selection before any files are created.
+area=$(slurp -d -b '#1d202180' -c '#fabd2fff' -s '#00000000' -w 2) || exit 0
+[[ -n $area ]] || exit 0
+
+trap 'notify-send "Screenshot failed" "Could not save the selected area." || true' ERR
+mkdir -p "$dir"
+tmp=$(mktemp "$dir/.capture.XXXXXXXX")
+trap 'rm -f -- "$tmp"' EXIT
+grim -t png -g "$area" "$tmp"
+test -s "$tmp"
+
+# Publish only completed captures and never overwrite an earlier one.
+base="$dir/Screenshot $(date '+%Y-%m-%d at %H.%M.%S')"
+file="$base.png"
+n=1
+while ! ln -T -- "$tmp" "$file" 2>/dev/null; do
+    test -e "$file" || test -L "$file"
+    (( ++n ))
+    file="$base ($n).png"
+done
+printf '%s\n' "$file"
+notify-send -t 2500 'Screenshot saved' "~/Screenshots/${file##*/}" || true

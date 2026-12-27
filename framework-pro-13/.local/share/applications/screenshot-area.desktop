@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Screenshot
+Comment=Select an area and save it to Screenshots
+Exec=/home/andy/.local/bin/screenshot-area --launcher
+Icon=applets-screenshooter
+Terminal=false
+Categories=Utility;
+Keywords=Screenshot;Screen capture;Region;Area;Snip;Grim;Slurp;
