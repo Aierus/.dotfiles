@@ -3,7 +3,7 @@ if [ -n "${ZSH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
 set -euo pipefail
 lib="$HOME/.local/lib/waybar"
 if [[ ${1:-} != --build-only ]]; then
-    packages=(playerctl gtk3 gcc pkgconf pavucontrol)
+    packages=(playerctl gtk3 gcc libatomic pkgconf pavucontrol)
     if ! command -v spotify >/dev/null && ! command -v spotify-launcher >/dev/null &&
        ! (command -v flatpak >/dev/null && flatpak info com.spotify.Client >/dev/null 2>&1); then
         if compgen -G "$HOME/.cache/yay/spotify/*.deb.part" >/dev/null; then
