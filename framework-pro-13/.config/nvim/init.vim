@@ -40,8 +40,35 @@ Plug 'godlygeek/tabular'
 Plug 'plasticboy/vim-markdown'
 Plug 'lervag/vimtex'
 
-" nvim-cmp
+" Language servers
 Plug 'neovim/nvim-lspconfig'
+
+" Project navigation, syntax and editing
+Plug 'nvim-lua/plenary.nvim'
+Plug 'nvim-tree/nvim-web-devicons'
+Plug 'nvim-treesitter/nvim-treesitter', { 'branch': 'main' }
+Plug 'nvim-treesitter/nvim-treesitter-textobjects', { 'branch': 'main' }
+Plug 'nvim-treesitter/nvim-treesitter-context'
+Plug 'nvim-telescope/telescope.nvim'
+Plug 'lewis6991/gitsigns.nvim'
+Plug 'folke/which-key.nvim'
+Plug 'folke/trouble.nvim'
+Plug 'stevearc/conform.nvim'
+Plug 'windwp/nvim-ts-autotag'
+
+" External tools, tests and debugging
+Plug 'mason-org/mason.nvim'
+Plug 'WhoIsSethDaniel/mason-tool-installer.nvim'
+Plug 'mrcjkb/rustaceanvim', { 'tag': 'v9.*' }
+Plug 'saecki/crates.nvim', { 'tag': 'stable' }
+Plug 'nvim-neotest/nvim-nio'
+Plug 'nvim-neotest/neotest'
+Plug 'nvim-neotest/neotest-jest'
+Plug 'marilari88/neotest-vitest'
+Plug 'mfussenegger/nvim-dap'
+Plug 'rcarriga/nvim-dap-ui'
+
+" nvim-cmp
 Plug 'hrsh7th/cmp-nvim-lsp'
 Plug 'hrsh7th/cmp-buffer'
 Plug 'hrsh7th/cmp-path'
@@ -166,7 +193,7 @@ autocmd FileType make            setlocal shiftwidth=2 tabstop=2 noexpandtab
 autocmd FileType lua             setlocal shiftwidth=2 tabstop=2 noexpandtab
 
 " rust format
-let g:rustfmt_autosave = 1
+let g:rustfmt_autosave = empty(globpath(&runtimepath, 'lua/conform/init.lua')) ? 1 : 0
 
 "js highlighting
 let g:javascript_plugin_jsdoc = 1
@@ -271,7 +298,12 @@ let g:ale_echo_msg_format = '[%linter%] %s [%severity%]'
 let g:airline#extensions#ale#enabled = 1
 
 " closetag
-let g:closetag_filenames = '*.html,*.xhtml,*.phtml,*.js,*.tx,*.jsx,*.tsx'
+if isdirectory(g:plug_home . '/nvim-ts-autotag/lua')
+  let g:closetag_filenames = '*.xhtml,*.phtml'
+  let g:closetag_filetypes = 'xhtml,phtml'
+else
+  let g:closetag_filenames = '*.html,*.xhtml,*.phtml,*.js,*.tx,*.jsx,*.tsx'
+endif
 
 set noshowmode " remove redundancy
 
@@ -382,4 +414,9 @@ nnoremap <leader>qf <cmd>lua vim.lsp.buf.code_action({context={only={'quickfix'}
 nnoremap gy <cmd>lua vim.lsp.buf.type_definition()<CR>
 nnoremap gi <cmd>lua vim.lsp.buf.implementation()<CR>
 nnoremap gr <cmd>lua vim.lsp.buf.references()<CR>
+lua require('work.tools').setup()
 lua require('work_lsp')
+lua require('work.editor')
+lua require('work.format')
+lua require('work.debug')
+lua require('work.tests')

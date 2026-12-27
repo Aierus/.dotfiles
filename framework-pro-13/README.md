@@ -60,3 +60,29 @@ Search Walker for **Clipboard history**, choose an item, then paste normally.
 Escape leaves the clipboard unchanged. Cliphist stores copies on disk.
 Items marked sensitive by wl-paste are skipped, but some applications copy
 passwords as ordinary text. Use `cliphist wipe` to erase stored history.
+
+## Neovim development environment
+
+Link `.config/nvim/lua/work` alongside `work_lsp.lua`. Run
+`~/.local/bin/setup-nvim-dev` from Kitty, then restart Neovim. The script
+uses vim-plug for editor plugins, Mason for vtsls, the ESLint server, CodeLLDB
+and the JS debugger, and the existing Arch Rust toolchain. It installs parsers
+and tests actual language server attachment and formatting in temporary projects.
+For shared formatter and linter files see [editor templates](editor-templates/README.md).
+
+| Keys | Action |
+| --- | --- |
+| `,ff`, `,fg`, `,fs`, `,fr`, `,fd` | Find files, project text, symbols, references or diagnostics |
+| `,rn`, `,ca`, `,ih`, `,xx` | Rename, code actions, inlay hints or diagnostics panel |
+| `,fm`, `,ft`, `,ef` | Format, toggle formatting on save or apply ESLint fixes |
+| `,gb`, `,gp`, `,gs` | Toggle blame, preview a hunk or stage a hunk |
+| `,rr`, `,rd`, `,rm` | Rust run targets, debug targets or macro expansion |
+| `,tt`, `,tf`, `,ta`, `,td`, `,ts`, `,to` | Test nearest, file, directory, debug nearest, summary or output |
+| `,db`, `,dc`, `,di`, `,do`, `,du`, `,dq`, `,dv` | Breakpoint, continue, step in, over, out, terminate or toggle debugger UI |
+| `vif`, `vaf`, `vic`, `vac` | Select inner or outer function or class where supported |
+
+Run Neovim from the project root. Node can launch plain JS and TypeScript
+with erasable syntax. For TSX or framework applications, use the project's
+development server and attach to a running process or launch the Chromium
+debug configuration. Browser launch requires a compatible Chrome or Chromium
+installation. Rust debugging uses Cargo targets through Rustaceanvim.

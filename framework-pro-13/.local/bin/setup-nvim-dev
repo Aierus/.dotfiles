@@ -1,0 +1,28 @@
+#!/usr/bin/bash
+if [ -n "${ZSH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
+set -euo pipefail
+[[ $UID != 0 ]] || { echo 'Run as your normal user.'; exit 1; }
+cd "$HOME"
+sudo pacman -S --needed git curl tar unzip gcc make ripgrep tree-sitter-cli nodejs npm prettier
+# Install missing plugins through the existing manager. Keep existing checkouts.
+nvim --headless -i NONE -n '+PlugInstall --sync' '+qa!'
+run_lua() {
+    nvim --headless -i NONE -n "+lua local ok,err=pcall(function() $1 end); if not ok or vim.v.errmsg~='' then print(err or vim.v.errmsg); vim.cmd('cquit') end" '+qa!'
+}
+run_lua 'for name,p in pairs(vim.g.plugs) do assert(vim.fn.isdirectory(p.dir)==1,"Missing plugin: "..name) end'
+run_lua 'vim.cmd("MasonToolsInstallSync")'
+run_lua 'require("nvim-treesitter").install(require("work.tools").parsers):wait(300000)'
+run_lua 'require("work.verify").check()'
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cd "$tmp"
+mkdir src
+printf '[package]\nname="nvim_check"\nversion="0.1.0"\nedition="2021"\n' > Cargo.toml
+echo 'fn main() {}' > src/main.rs
+echo '{"name":"nvim-check","private":true}' > package.json
+echo '{"compilerOptions":{"strict":true}}' > tsconfig.json
+echo '{"singleQuote":true,"semi":true}' > .prettierrc.json
+echo 'export {}' > example.ts
+export CARGO_NET_OFFLINE=true
+run_lua 'require("work.verify").project()'
+echo 'Developer tools verified. Restart open Neovim sessions.'

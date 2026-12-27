@@ -20,6 +20,8 @@ lsd
 mkinitcpio
 neovim
 noto-fonts-emoji
+npm
+prettier
 pam-u2f
 playerctl
 python-pygments
@@ -31,6 +33,7 @@ sddm
 slurp
 systemd
 tig
+tree-sitter-cli
 ttf-envycoder-nerd
 typescript
 typescript-language-server
