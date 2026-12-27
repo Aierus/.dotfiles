@@ -318,7 +318,7 @@ let g:tex_conceal='abdmg'
 
 " TextEdit might fail if hidden is not set.
 set hidden
-set cmdheight=2
+set cmdheight=1
 
 " Some servers have issues with backup files, see #649.
 set nobackup

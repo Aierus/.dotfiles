@@ -255,7 +255,7 @@ hl.config({
 hl.gesture({
     fingers = 3,
     direction = "horizontal",
-    scale = 1.15, -- Give shorter swipes a little more travel.
+    scale = 1.8, -- Give shorter swipes more travel.
     action = "workspace"
 })
 
