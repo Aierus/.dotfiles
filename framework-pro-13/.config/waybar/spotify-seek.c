@@ -28,6 +28,18 @@ static void clock_text(GtkWidget *label, gint64 usec) {
     gtk_label_set_text(GTK_LABEL(label), text);
 }
 
+// Spotify can publish uint64 microseconds instead of the MPRIS int64.
+static gint64 duration_us(GVariant *meta) {
+    gint64 length;
+    guint64 unsigned_length;
+    if (g_variant_lookup(meta, "mpris:length", "x", &length))
+        return MAX(length, 0);
+    if (g_variant_lookup(meta, "mpris:length", "t", &unsigned_length) &&
+        unsigned_length <= G_MAXINT64)
+        return (gint64)unsigned_length;
+    return 0;
+}
+
 static gboolean track_changed(Seek *s) {
     g_autoptr(GVariant) meta = NULL;
     gboolean can_seek = FALSE;
@@ -35,7 +47,7 @@ static gboolean track_changed(Seek *s) {
     gint64 length = 0;
     const char *id = NULL;
     if (meta) {
-        g_variant_lookup(meta, "mpris:length", "x", &length);
+        length = duration_us(meta);
         if (!g_variant_lookup(meta, "mpris:trackid", "&o", &id))
             g_variant_lookup(meta, "mpris:trackid", "&s", &id);
     }
@@ -51,6 +63,13 @@ static gboolean track_changed(Seek *s) {
 
 static gboolean refresh(gpointer data) {
     Seek *s = data;
+    if (!s->player) {
+        s->player = playerctl_player_new("spotify", NULL);
+        if (!s->player) {
+            gtk_widget_set_sensitive(s->scale, FALSE);
+            return G_SOURCE_CONTINUE;
+        }
+    }
     if (track_changed(s)) g_clear_handle_id(&s->pending, g_source_remove);
     if (!s->pending) {
         gint64 length = s->length;
@@ -60,7 +79,8 @@ static gboolean refresh(gpointer data) {
         gtk_range_set_value(GTK_RANGE(s->scale), CLAMP(pos, 0, MAX(length, 0)));
         s->updating = FALSE;
         clock_text(s->elapsed, pos);
-        clock_text(s->duration, length);
+        if (length > 0) clock_text(s->duration, length);
+        else gtk_label_set_text(GTK_LABEL(s->duration), "–:––");
     }
     return G_SOURCE_CONTINUE;
 }
@@ -72,7 +92,13 @@ static gboolean commit_seek(gpointer data) {
     if (!track_changed(s) && gtk_widget_is_sensitive(s->scale)) {
         gint64 pos = (gint64)gtk_range_get_value(GTK_RANGE(s->scale));
         g_autoptr(GError) error = NULL;
-        playerctl_player_set_position(s->player, pos, &error);
+        // SetPosition requires an object path. Some clients send a Spotify URI.
+        if (s->track && g_variant_is_object_path(s->track)) {
+            playerctl_player_set_position(s->player, pos, &error);
+        } else {
+            gint64 current = playerctl_player_get_position(s->player, &error);
+            if (!error) playerctl_player_seek(s->player, pos - current, &error);
+        }
         if (error) g_warning("Spotify seek: %s", error->message);
     }
     return G_SOURCE_REMOVE;
@@ -90,11 +116,6 @@ static void opened(GtkWidget *widget, gpointer data) {
     (void)widget;
     Seek *s = data;
     if (s->timer) return;
-    s->player = playerctl_player_new("spotify", NULL);
-    if (!s->player) {
-        gtk_widget_set_sensitive(s->scale, FALSE);
-        return;
-    }
     refresh(s);
     s->timer = g_timeout_add_seconds(1, refresh, s);
 }
