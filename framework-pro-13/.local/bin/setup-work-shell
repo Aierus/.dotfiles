@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+dest="${XDG_DATA_HOME:-$HOME/.local/share}/zinit/zinit.git"
+if [[ ! -f "$dest/zinit.zsh" ]]; then
+  git clone --depth 1 https://github.com/zdharma-continuum/zinit.git "$dest"
+fi
+zsh -ic 'whence -w zinit; bindkey -M viins "^R"'
+sudo pacman -S --needed bat lsd tig python-pygments
