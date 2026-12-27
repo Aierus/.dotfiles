@@ -42,7 +42,7 @@ check)
     else
         echo 'Fresh boot. The previous session was not restored.'
     fi
-    journalctl -b "${prior//-/}" --since "@$since" --no-pager -g 'PM: (Image saving done|hibernation: (entry|exit|hibernation|Wrote|Wakeup|Image|Read)|Image restored)|systemd-sleep|ring .*timeout|Power key pressed|Failed to hibernate' -n 22 || true
+    journalctl --no-pager --since "@$since" -b "${prior//-/}" -g 'PM: (Image saving done|hibernation: (entry|exit|hibernation|Wrote|Wakeup|Image|Read)|Image restored)|ACPI: PM: .*sleep state S4|SMU is resumed|sleep operation .hibernate.|systemd-hibernate[.]service: (Deactivated|Failed)|ring .*timeout|Power key pressed|Failed to hibernate' | tail -22 || true
     clear_test
     ;;
 reset) clear_test ;;
