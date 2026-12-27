@@ -1,0 +1,19 @@
+#!/usr/bin/bash
+if [ -n "${ZSH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
+set -euo pipefail
+src="$HOME/.dotfiles/framework-pro-13/greetd/config.toml"
+dst=/etc/greetd/config.toml
+cmp -s "$src" "$dst" && { echo 'Greeter already styled.'; exit 0; }
+cmp "$HOME/.local/share/framework-login/greetd.toml" "$dst" || { echo 'Existing greeter changed. Leaving it alone.'; exit 1; }
+python - "$src" <<'PY'
+import shlex, subprocess, sys, tomllib
+cfg = tomllib.load(open(sys.argv[1], 'rb'))
+cmd = shlex.split(cfg['default_session']['command'])
+subprocess.run(cmd + ['--dump-config'], stdout=subprocess.DEVNULL, check=True)
+PY
+backup=$(sudo mktemp -d /root/framework-style.XXXXXXXX)
+sudo cp -p "$dst" "$backup/config.toml"
+echo "Restore with sudo cp -p $backup/config.toml $dst"
+sudo install -o root -g root -m644 "$src" "$dst"
+cmp "$src" "$dst"
+echo 'Greeter styled for next boot. PAM and running sessions unchanged.'

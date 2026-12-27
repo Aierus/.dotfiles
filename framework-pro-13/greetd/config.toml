@@ -1,0 +1,6 @@
+[terminal]
+vt = 1
+
+[default_session]
+command = "/usr/bin/tuigreet --time --time-format '%a  %d %b     %H:%M' --battery --title --custom-title ' merlin   /   Hyprland ' --width 74 --container-padding 2 --greeting 'After username: fingerprint (6s) > YubiKey PIN + touch > password' --theme 'border=yellow;text=white;prompt=green;time=cyan;action=yellow;button=red;container=black;input=white' --cmd /usr/bin/start-hyprland"
+user = "greeter"
