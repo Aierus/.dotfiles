@@ -4,8 +4,8 @@
   "height": 22,
   "spacing": 0,
   "reload_style_on_change": true,
-  "modules-left": ["hyprland/workspaces", "cpu", "temperature", "memory"],
-  "modules-right": ["network", "clock#date", "battery", "clock#time"],
+  "modules-left": ["hyprland/workspaces", "cpu", "temperature", "memory", "group/spotify"],
+  "modules-right": ["group/volume", "network", "clock#date", "battery", "clock#time"],
   "hyprland/workspaces": {
     "format": "{icon}",
     "format-icons": {
@@ -29,6 +29,58 @@
     "format": "🐏 {percentage}%",
     "tooltip-format": "RAM  {used:.1f} / {total:.1f} GiB used\nAvailable  {avail:.1f} GiB",
     "states": {"warning": 80, "critical": 90}
+  },
+  "group/spotify": {
+    "orientation": "horizontal",
+    "drawer": { "transition-duration": 140, "reveal-delay": 120 },
+    "modules": ["mpris", "custom/previous", "cffi/spotify-seek", "custom/next"]
+  },
+  "mpris": {
+    "player": "spotify",
+    "format": "  {status_icon} {dynamic}",
+    "status-icons": { "playing": "", "paused": "", "stopped": "" },
+    "dynamic-order": ["title", "artist"],
+    "dynamic-len": 28,
+    "title-len": 24,
+    "artist-len": 14,
+    "max-length": 34,
+    "tooltip": false,
+    "on-scroll-up": "playerctl -p spotify position 5+",
+    "on-scroll-down": "playerctl -p spotify position 5-"
+  },
+  "custom/previous": {
+    "format": "",
+    "tooltip": false,
+    "on-click": "playerctl -p spotify previous"
+  },
+  "cffi/spotify-seek": {
+    "module_path": "/home/andy/.local/lib/waybar/spotify-seek.so"
+  },
+  "custom/next": {
+    "format": "",
+    "tooltip": false,
+    "on-click": "playerctl -p spotify next"
+  },
+  "group/volume": {
+    "orientation": "horizontal",
+    "drawer": { "transition-duration": 140, "transition-left-to-right": false },
+    "modules": ["pulseaudio", "pulseaudio/slider"]
+  },
+  "pulseaudio": {
+    "format": "{icon} {volume}%",
+    "format-icons": ["🔈", "🔉", "🔊"],
+    "format-muted": "🔇 Muted",
+    "tooltip": false,
+    "scroll-step": 5,
+    "max-volume": 100,
+    "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+    "on-click-right": "pavucontrol"
+  },
+  "pulseaudio/slider": {
+    "orientation": "horizontal",
+    "min": 0,
+    "max": 100,
+    "unmute-on-volume-change": true
   },
   "network": {
     "format-wifi": "{icon} {signalStrength}%",

@@ -32,3 +32,36 @@ window#waybar { background: #1d2021; color: #d5c4a1; }
 #clock.time { background: #8ec07c; color: #1d2021; font-weight: bold; }
 tooltip { background: #282828; color: #ebdbb2; }
 tooltip label { padding: 6px 10px; }
+
+/* Keep both drawers within the 22px bar. */
+#pulseaudio { color: #d5c4a1; padding: 0 6px; }
+#pulseaudio.muted { color: #a89984; }
+#mpris, #custom-previous, #custom-next {
+  font-family: "EnvyCodeR Nerd Font Mono", "Noto Color Emoji", monospace;
+  color: #b8bb26;
+  padding: 0 6px;
+}
+#mpris.paused { color: #a89984; }
+#mpris:hover, #custom-previous:hover, #custom-next:hover, #pulseaudio:hover {
+  background: #3c3836;
+  color: #fbf1c7;
+}
+#spotify-seek label { color: #d5c4a1; font-size: 11px; }
+#spotify-seek scale, #pulseaudio-slider { padding: 0 5px; }
+#spotify-seek trough, #pulseaudio-slider trough {
+  min-width: 90px;
+  min-height: 4px;
+  background: #504945;
+  border-radius: 3px;
+}
+#spotify-seek trough { min-width: 110px; }
+#spotify-seek highlight { background: #b8bb26; border-radius: 3px; }
+#pulseaudio-slider highlight { background: #83a598; border-radius: 3px; }
+#spotify-seek slider, #pulseaudio-slider slider {
+  min-width: 9px;
+  min-height: 9px;
+  margin: -3px 0;
+  border-radius: 50%;
+  background: #ebdbb2;
+}
+#spotify-seek scale:disabled { opacity: 0.45; }

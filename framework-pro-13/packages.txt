@@ -23,6 +23,7 @@ noto-fonts-emoji
 npm
 prettier
 pam-u2f
+pavucontrol
 playerctl
 python-pygments
 python-pynvim

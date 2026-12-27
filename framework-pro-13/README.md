@@ -77,3 +77,20 @@ with erasable syntax. For TSX or framework applications, use the project's
 development server and attach to a running process or launch the Chromium
 debug configuration. Browser launch requires a compatible Chrome or Chromium
 installation. Rust debugging uses Cargo targets through Rustaceanvim.
+
+## Waybar audio controls
+
+Run `~/.local/bin/setup-waybar-media` after linking the Waybar files. This
+builds the seek slider in `~/.local/lib/waybar`, installs the mixer and
+reloads Waybar. Use `--build-only` to rebuild without package changes or a
+reload. The installer reuses Spotify or offers Arch's spotify-launcher if
+no desktop client or pending yay download is detected.
+
+- Hover over the speaker to drag the volume slider. Scroll for 5% steps,
+  click to mute, or right-click for the mixer.
+- Start playback in the Spotify desktop client. Hover over the track to
+  reveal previous, elapsed time, a draggable timeline, duration and next.
+  Click the title for play/pause. Middle-click goes back and right-click skips.
+  Seeking is disabled when Spotify reports the current item cannot seek.
+- If the track is missing, check `playerctl -l` for `spotify` and run
+  `playerctl -p spotify status`. The module deliberately ignores browser audio.

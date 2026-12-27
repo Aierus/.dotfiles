@@ -1,0 +1,26 @@
+#!/usr/bin/bash
+if [ -n "${ZSH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
+set -euo pipefail
+lib="$HOME/.local/lib/waybar"
+if [[ ${1:-} != --build-only ]]; then
+    packages=(playerctl gtk3 gcc pkgconf pavucontrol)
+    if ! command -v spotify >/dev/null && ! command -v spotify-launcher >/dev/null &&
+       ! (command -v flatpak >/dev/null && flatpak info com.spotify.Client >/dev/null 2>&1); then
+        if compgen -G "$HOME/.cache/yay/spotify/*.deb.part" >/dev/null; then
+            echo 'Spotify download detected. Finish the yay installation to use the player.'
+        else
+            packages+=(spotify-launcher)
+        fi
+    fi
+    sudo pacman -S --needed "${packages[@]}"
+fi
+mkdir -p "$lib"
+tmp=$(mktemp "$lib/spotify-seek.XXXXXXXX")
+trap 'rm -f "$tmp"' EXIT
+cc -std=c11 -O2 -Wall -Wextra -fPIC -shared -Wl,-z,defs \
+    "$HOME/.config/waybar/spotify-seek.c" -o "$tmp" $(pkg-config --cflags --libs gtk+-3.0 playerctl)
+mv -f "$tmp" "$lib/spotify-seek.so"
+if [[ ${1:-} != --build-only ]]; then
+    pkill -USR2 -u "$UID" -x waybar || echo 'Start Waybar to load the new modules.'
+    echo 'Start Spotify and play a track to show the controls.'
+fi
