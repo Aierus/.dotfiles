@@ -1,0 +1,35 @@
+#!/bin/bash
+# Build an isolated candidate only. No enrollment, ESP writes or GRUB changes.
+set -euo pipefail
+# This archived template needs local device and boot settings.
+echo "Template only. Review README.md before adapting." >&2
+exit 1
+cd "$HOME/.local/share/yubikey-test"
+dev=/dev/nvme0n1p3
+uuid=@LUKS_UUID@
+[[ $(lsblk -dnro UUID "$dev") == "$uuid" && $(lsblk -dnro FSVER "$dev") == 2 ]] || { echo 'Unexpected root volume'; exit 1; }
+[[ -e /sys/class/block/$(basename "$(readlink -f /dev/mapper/root)")/slaves/nvme0n1p3 ]] || { echo 'Unexpected root mapping'; exit 1; }
+sudo test -s /boot/EFI/Linux/arch-linux.efi
+sudo test -s /boot/grub/grub.cfg
+echo 'Existing GRUB entries and image paths:'
+sudo grep -E '^[[:space:]]*(menuentry |chainloader |source .*custom.cfg)' /boot/grub/grub.cfg | head -25 || true
+echo 'Current enrollment types:'
+sudo systemd-cryptenroll "$dev"
+echo 'Confirm the existing disk passphrase locally. This does not open a new mapping.'
+sudo cryptsetup open --type luks2 --test-passphrase --disable-external-tokens "$dev"
+out=$(sudo mktemp -d /root/yubikey-test.XXXXXXXX)
+echo "Candidate directory: $out"
+sudo install -m 600 mkinitcpio.conf cmdline "$out/"
+sudo mkinitcpio --nopost --kernelimage /boot/vmlinuz-linux -k /boot/vmlinuz-linux -c "$out/mkinitcpio.conf" --cmdline "$out/cmdline" -U "$out/test.efi"
+sudo objcopy --dump-section ".initrd=$out/initrd" --dump-section ".cmdline=$out/embedded" "$out/test.efi" "$out/verify.efi"
+sudo lsinitcpio -l "$out/initrd" | grep -E 'libcryptsetup-token-systemd-fido2|libfido2|systemd-cryptsetup-generator|60-fido-id.rules'
+sudo python3 - "$out" <<'PY'
+from pathlib import Path
+import sys
+d=Path(sys.argv[1])
+if (d/'cmdline').read_bytes().strip() != (d/'embedded').read_bytes().rstrip(b'\0').strip():
+    sys.exit('Embedded command line differs. Do not deploy.')
+for f in ['initrd','verify.efi','embedded']:
+    (d/f).unlink()
+PY
+echo 'Candidate built only. Boot entries and disk key slots remain unchanged.'

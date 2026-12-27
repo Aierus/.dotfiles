@@ -1,0 +1,1 @@
+rd.luks.name=@LUKS_UUID@=root rd.luks.options=@LUKS_UUID@=fido2-device=auto,token-timeout=10s root=/dev/mapper/root rootflags=subvol=@root rw rootfstype=btrfs
