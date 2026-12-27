@@ -1,0 +1,46 @@
+#!/usr/bin/python -I
+"""Select a Cliphist item using Walker and restore the original bytes."""
+import shutil
+import subprocess
+import time
+
+
+def notice(text):
+    subprocess.run(["notify-send", "Clipboard history", text], check=False)
+
+
+def main():
+    if not shutil.which("cliphist"):
+        notice("Run ~/.local/bin/setup-clipboard-history in Kitty first.")
+        return
+    # Keep IDs out of search results. Decode by original ID even if new copies arrive.
+    listing = subprocess.run(["cliphist", "list"], capture_output=True)
+    rows = []
+    previews = []
+    for row in listing.stdout.split(b"\n"):
+        key, sep, preview = row.partition(b"\t")
+        if sep and key.isdigit():
+            rows.append(row)
+            previews.append(preview.strip() or b"[Whitespace]")
+    if not rows:
+        notice("No items yet. Copy some text or an image first." if not listing.returncode
+               else "Cannot read history. Check cliphist list in Kitty.")
+        return
+    # Wait for the application launcher to close before opening its picker.
+    time.sleep(0.25)
+    menu = subprocess.run(["walker", "--dmenu", "--index", "--placeholder", "Clipboard history"],
+                          input=b"\n".join(previews) + b"\n", stdout=subprocess.PIPE)
+    index = menu.stdout.strip()
+    if menu.returncode or not index.isdigit() or int(index) >= len(rows):
+        return
+    decoded = subprocess.run(["cliphist", "decode"], input=rows[int(index)] + b"\n",
+                             stdout=subprocess.PIPE)
+    if decoded.returncode or not decoded.stdout:
+        notice("That item is no longer available.")
+        return
+    if subprocess.run(["wl-copy"], input=decoded.stdout).returncode:
+        notice("Could not restore the selection.")
+
+
+if __name__ == "__main__":
+    main()

@@ -43,6 +43,11 @@ if command -v hyprpm >/dev/null && [[ ${1:-} != --installed ]]; then
 fi
 start_once elephant
 start_once walker --gapplication-service
+if command -v cliphist >/dev/null && command -v wl-paste >/dev/null; then
+    (systemctl --user import-environment WAYLAND_DISPLAY &&
+        systemctl --user start framework-cliphist@{text,image}.service) ||
+        echo 'Failed to start clipboard history.' >&2
+fi
 start_once hyprshell -c "$HOME/.config/hyprshell/config.json" run
 if [[ -f "$state/lock-tested" ]] && command -v hyprlock >/dev/null; then
     start_once hypridle

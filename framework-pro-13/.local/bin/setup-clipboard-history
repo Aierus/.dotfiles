@@ -1,0 +1,19 @@
+#!/usr/bin/bash
+if [ -n "${ZSH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
+set -euo pipefail
+[[ $UID != 0 && -n ${WAYLAND_DISPLAY:-} ]] || { echo 'Run inside Kitty as your desktop user.'; exit 1; }
+sudo pacman -S --needed cliphist wl-clipboard
+systemctl --user daemon-reload
+systemctl --user import-environment WAYLAND_DISPLAY
+units=(framework-cliphist@{text,image}.service)
+systemctl --user start "${units[@]}"
+sleep 0.5
+for unit in "${units[@]}"; do
+    systemctl --user is-active --quiet "$unit" || { systemctl --user status --no-pager "$unit"; exit 1; }
+done
+echo 'Text and image watchers are running.'
+if ! timeout 3 elephant query 'desktopapplications;Clipboard history;10' 2>/dev/null | grep -Fi 'Clipboard history' >/dev/null; then
+    "$HOME/.local/bin/start-hypr-desktop" --refresh-launcher 'Clipboard history'
+else
+    echo 'Elephant found Clipboard history. Open Walker with Super+Space.'
+fi

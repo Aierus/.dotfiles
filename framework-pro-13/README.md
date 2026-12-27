@@ -47,3 +47,16 @@ run `~/.local/bin/setup-framework-sleep check` to remove the temporary delay
 and review the sleep journal. The override also expires after five minutes
 of awake time. Use `~/.local/bin/setup-framework-sleep restore` to undo the
 lid and battery changes without changing swap or boot settings.
+
+## Clipboard history
+
+Run `~/.local/bin/setup-clipboard-history` from Kitty to install Cliphist and
+activate the text and image watchers. Link the unit template under
+`~/.config/systemd/user/` and the desktop entry under
+`~/.local/share/applications/` when restoring these dotfiles. Hyprland starts
+the watchers through `start-hypr-desktop` on subsequent logins.
+
+Search Walker for **Clipboard history**, choose an item, then paste normally.
+Escape leaves the clipboard unchanged. Cliphist stores copies on disk.
+Items marked sensitive by wl-paste are skipped, but some applications copy
+passwords as ordinary text. Use `cliphist wipe` to erase stored history.

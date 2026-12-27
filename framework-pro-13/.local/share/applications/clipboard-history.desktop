@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Clipboard history
+Comment=Search recent copies and restore an item to the clipboard
+Exec=/home/andy/.local/bin/clipboard-history
+Icon=edit-paste-symbolic
+Terminal=false
+Categories=Utility;
+Keywords=Cliphist;Paste;Copy;Snippets;

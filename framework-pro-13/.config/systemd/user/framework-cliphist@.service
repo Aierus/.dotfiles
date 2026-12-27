@@ -1,0 +1,7 @@
+[Unit]
+Description=Store Wayland clipboard history (%i)
+PartOf=graphical-session.target
+
+[Service]
+UMask=0077
+ExecStart=/usr/bin/wl-paste --type %i --watch /usr/bin/sh -c 'if [ "$$CLIPBOARD_STATE" = data ]; then exec /usr/bin/cliphist store; fi'
