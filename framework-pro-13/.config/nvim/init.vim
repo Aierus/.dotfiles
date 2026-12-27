@@ -92,7 +92,9 @@ Plug 'junegunn/fzf.vim'
 Plug 'tpope/vim-repeat'
 
 " etc
-Plug 'wfxr/minimap.vim'
+if executable('code-minimap')
+  Plug 'wfxr/minimap.vim'
+endif
 Plug 'jiangmiao/auto-pairs'
 Plug 'alvan/vim-closetag'
 " Plug 'ervandew/supertab'
@@ -104,7 +106,7 @@ syntax on
 " colo gruvbox
 set termguicolors background=dark
 lua if pcall(require,'gruvbox') then require('gruvbox').setup({contrast='hard'}) vim.cmd.colorscheme('gruvbox') else vim.cmd.colorscheme('workbox') end
-let g:airline_theme='gruvbox'
+let g:airline_theme='base16_gruvbox_dark_hard'
 set guifont=EnvyCodeR\ Nerd\ Font\ Mono:h13
 set t_Co=256
 set bg=dark
