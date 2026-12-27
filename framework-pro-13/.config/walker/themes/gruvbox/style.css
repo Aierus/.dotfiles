@@ -1,11 +1,17 @@
+/* Reset GTK surfaces, including the GridView behind Walker's results. */
 * {
+  all: unset;
   font-family: "EnvyCodeR Nerd Font Mono", monospace;
   font-size: 16px;
+}
+
+window, .box-wrapper, .input, .list, .preview, popover contents {
   color: #ebdbb2;
 }
-window, list, row, child { background: transparent; }
+.box-wrapper, .content-container, .scroll, .list, popover contents {
+  background: #1d2021;
+}
 .box-wrapper {
-  background: alpha(#1d2021, 0.97);
   border: 1px solid #fabd2f;
   border-radius: 16px;
   padding: 14px;
@@ -13,13 +19,35 @@ window, list, row, child { background: transparent; }
 }
 .input {
   background: #282828;
-  border: 1px solid #504945;
+  border: 1px solid #665c54;
   border-radius: 10px;
   padding: 12px;
   font-size: 20px;
   caret-color: #fabd2f;
 }
+.input text { font-size: inherit; }
+.input selection { background: #fabd2f; color: #1d2021; }
+.input placeholder, .placeholder, .elephant-hint { color: #bdae93; }
+
+.normal-icons { -gtk-icon-size: 16px; }
+.large-icons { -gtk-icon-size: 32px; }
 .item-box { padding: 9px 12px; border-radius: 8px; }
-row:selected .item-box, child:selected .item-box { background: #504945; }
-.item-subtext, .placeholder { color: #bdae93; font-size: 13px; }
 .item-text { color: #fbf1c7; }
+.item-subtext { color: #d5c4a1; font-size: 13px; }
+child:hover .item-box, row:hover .item-box { background: #282828; }
+child:selected .item-box, row:selected .item-box {
+  background: #3c3836;
+  box-shadow: inset 3px 0 #fabd2f;
+}
+child:selected .item-text, row:selected .item-text { color: #fabd2f; }
+.keybinds { padding-top: 10px; border-top: 1px solid #504945; }
+.keybind-bind, .keybind-label, .item-quick-activation {
+  color: #d5c4a1;
+  font-size: 13px;
+}
+.keybind-label, .item-quick-activation {
+  background: #3c3836;
+  border-radius: 4px;
+  padding: 2px 5px;
+}
+.error { color: #fbf1c7; background: #9d0006; padding: 8px; }
