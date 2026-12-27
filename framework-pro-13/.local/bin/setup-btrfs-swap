@@ -1,0 +1,115 @@
+#!/usr/bin/bash
+if [ -n "${ZSH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
+set -euo pipefail
+if (( EUID != 0 )); then
+    exec sudo /usr/bin/bash "$(realpath "$0")" "$@"
+fi
+export PATH=/usr/bin:/usr/sbin LC_ALL=C
+umask 077
+exec 9>/run/framework-swap.lock
+flock -n 9 || exit 1
+old=/dev/nvme0n1p2
+root=/dev/mapper/root
+file=/swap/swapfile
+size=$((36 * 1024**3))
+fail() { echo "$*" >&2; exit 1; }
+active() { awk -v path="$1" '$1==path {found=1} END {exit !found}' /proc/swaps; }
+check() {
+    [[ $(findmnt -nro FSROOT --mountpoint /swap) == /@swap &&
+       $(findmnt -nro SOURCE --nofsroot --mountpoint /swap) -ef "$root" ]] || fail 'Unexpected swap mount.'
+    [[ $(stat -c '%u:%a:%s' "$file") == "0:600:$size" ]] || fail 'Unexpected swapfile permissions or size.'
+    [[ $(awk 'NR>1 {print $1}' /proc/swaps) == "$file" ]] || fail 'Expected only the new swapfile.'
+    systemctl is-active --quiet swap-swapfile.swap || fail 'Swap unit is inactive.'
+    [[ $(systemctl show -p SourcePath --value swap-swapfile.swap) == /etc/fstab ]] || fail 'Missing persistent swap unit.'
+    if compgen -G '/run/systemd/generator.late/*.swap' >/dev/null; then
+        fail 'A swap partition is still auto-generated.'
+    fi
+    offset=$(btrfs inspect-internal map-swapfile -r "$file")
+    [[ $offset =~ ^[1-9][0-9]*$ ]] || fail 'Invalid resume offset.'
+    swapon --show
+    echo "Encrypted swap verified. Current resume_offset=$offset"
+    echo 'Hibernation and boot images unchanged.'
+}
+
+[[ $# == 0 || ( $# == 1 && $1 == check ) ]] || fail 'Usage: setup-btrfs-swap [check]'
+device=$(lsblk -dnro MAJ:MIN "$root")
+[[ $(findmnt -nro FSTYPE,FSROOT --mountpoint /) == 'btrfs /@root' &&
+   $(findmnt -nro SOURCE --nofsroot --mountpoint /) -ef "$root" &&
+   $(cat "/sys/dev/block/$device/dm/uuid") == CRYPT-LUKS2-* &&
+   -e /sys/dev/block/$device/slaves/nvme0n1p3 ]] || fail 'Expected the Framework LUKS2 root mapping.'
+if [[ ${1:-} == check ]] || active "$file"; then check; exit 0; fi
+[[ $(awk 'NR>1 {print $1}' /proc/swaps) == "$old" &&
+   $(blkid -s TYPE -o value "$old") == swap ]] || fail 'Unexpected existing swap setup.'
+[[ $(cat /sys/power/resume) == 0:0 ]] || fail 'Resume device already configured. Review before migrating.'
+[[ -f /etc/fstab && ! -L /etc/fstab && ! -e /swap && ! -L /swap ]] || fail 'Unexpected fstab or existing /swap.'
+awk '!/^[[:space:]]*#/ && ($3=="swap" || $2=="/swap") {exit 1}' /etc/fstab || fail 'Swap already in fstab.'
+[[ $(df -B1 --output=avail / | tail -1) -gt $((size + 10 * 1024**3)) ]] || fail 'Insufficient free space.'
+uuid=$(blkid -s UUID -o value "$root")
+[[ $uuid =~ ^[[:xdigit:]-]+$ ]] || fail 'No filesystem UUID.'
+backup=$(mktemp -d /root/framework-swap.XXXXXXXX)
+cp -a /etc/fstab "$backup/fstab"
+echo "Backup: $backup/fstab"
+top=$backup/top
+mkdir "$top"
+created=0 directory=0 mounted=0 changed=0 done_ok=0
+stage=
+cleanup() {
+    rc=$?
+    trap - EXIT
+    set +e
+    if (( ! done_ok )); then
+        echo 'Migration incomplete. Restoring the previous setup.' >&2
+        if (( changed )); then
+            cp -a "$backup/fstab" /etc/fstab && systemctl daemon-reload || echo 'Check /etc/fstab before rebooting!' >&2
+        fi
+        if ! active "$old"; then swapon "$old"; fi
+        if active "$old"; then
+            if active "$file"; then swapoff "$file"; fi
+            if (( mounted )); then umount /swap; fi
+            if ! mountpoint -q /swap && ! active "$file"; then
+                if (( directory )); then rmdir /swap; fi
+                if (( created )) && mountpoint -q "$top"; then
+                    rm -f "$top/@swap/swapfile"
+                    btrfs subvolume delete "$top/@swap"
+                fi
+            fi
+        fi
+        swapon --show
+    fi
+    if [[ -n $stage ]]; then rm -f "$stage"; fi
+    if mountpoint -q "$top"; then umount "$top"; fi
+    rmdir "$top"
+    exit "$rc"
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM HUP
+mount -t btrfs -o subvolid=5 "$root" "$top"
+[[ ! -e "$top/@swap" && ! -L "$top/@swap" ]] || fail '@swap already exists.'
+btrfs subvolume create "$top/@swap"
+created=1
+chmod 700 "$top/@swap"
+mkdir -m700 /swap
+directory=1
+mount -t btrfs -o subvol=/@swap,noatime,nodev,nosuid,noexec "$root" /swap
+mounted=1
+btrfs filesystem mkswapfile --size 36G "$file"
+chmod 600 "$file"
+btrfs inspect-internal map-swapfile "$file"
+stage=$(mktemp /etc/.fstab.swap.XXXXXXXX)
+cp -a "$backup/fstab" "$stage"
+cat >> "$stage" <<FSTAB
+
+# Encrypted Framework swap, separate from root snapshots.
+UUID=$uuid /swap btrfs subvol=/@swap,noatime,nodev,nosuid,noexec,nofail 0 0
+/swap/swapfile none swap defaults,nofail 0 0
+FSTAB
+findmnt --verify --tab-file "$stage"
+swapon "$file"
+active "$file" || fail 'Could not activate new swap.'
+cmp "$backup/fstab" /etc/fstab
+changed=1
+mv -T "$stage" /etc/fstab
+systemctl daemon-reload
+swapoff "$old"
+check
+done_ok=1
