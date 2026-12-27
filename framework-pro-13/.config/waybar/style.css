@@ -1,0 +1,30 @@
+/* Pecan's flat segments with the work-computer Kitty palette. */
+* {
+  font-family: "Inconsolata for Powerline", "EnvyCodeR Nerd Font Mono", "Envy Code R", "Noto Sans Mono", "Noto Color Emoji", monospace;
+  font-size: 12px;
+  font-weight: 500;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  text-shadow: none;
+}
+window#waybar { background: #1d2021; color: #d5c4a1; }
+#workspaces button {
+  background: #282828;
+  color: #d5c4a1;
+  padding: 0 10px;
+}
+#workspaces button:hover { background: #504945; }
+#workspaces button.active { background: #fb4934; color: #1d2021; font-weight: bold; }
+#workspaces button.urgent, #battery.critical { background: #cc241d; color: #fbf1c7; }
+#cpu, #network, #clock, #battery { padding: 0 12px; }
+#cpu { color: #fb4934; }
+#network, #clock.date { color: #a89984; }
+#battery { color: #8ec07c; }
+#clock.time { background: #8ec07c; color: #1d2021; font-weight: bold; }
+tooltip { background: #282828; color: #ebdbb2; }
+tooltip label { padding: 6px 10px; }

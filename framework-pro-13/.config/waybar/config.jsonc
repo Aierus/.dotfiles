@@ -1,0 +1,36 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 22,
+  "spacing": 0,
+  "reload_style_on_change": true,
+  "modules-left": ["hyprland/workspaces", "cpu"],
+  "modules-right": ["network", "clock#date", "battery", "clock#time"],
+  "hyprland/workspaces": {
+    "format": "{icon}",
+    "format-icons": {
+      "1": "I", "2": "II", "3": "III", "4": "IV", "5": "V",
+      "6": "VI", "7": "VII", "8": "VIII", "9": "IX", "10": "X",
+      "default": "+"
+    },
+    "on-click": "activate",
+    "sort-by-number": true
+  },
+  "cpu": {"interval": 3, "format": "💻 {usage}%"},
+  "network": {
+    "format-wifi": "{icon} {signalStrength}%",
+    "format-icons": ["🔴", "🟠", "🟡", "📶"],
+    "interval": 3,
+    "format-ethernet": "🌐 LAN",
+    "format-disconnected": "📵 Offline",
+    "tooltip-format-wifi": "{essid}  {ipaddr}"
+  },
+  "clock#date": {"format": "📅 {:%a %b %e}", "tooltip-format": "<tt>{calendar}</tt>"},
+  "battery": {
+    "format": "🔋 {capacity}%",
+    "format-charging": "⚡ {capacity}%",
+    "format-plugged": "🔌 {capacity}%",
+    "states": {"critical": 15}
+  },
+  "clock#time": {"format": "🕒 {:%I:%M %p}", "tooltip-format": "{:%H:%M:%S}"}
+}

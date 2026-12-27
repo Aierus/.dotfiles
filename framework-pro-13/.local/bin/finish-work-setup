@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$HOME"
+# Use the original family when present, otherwise Arch's monospaced patched edition.
+font=$(fc-list -f '%{family[0]}\n' | grep -ix 'Envy Code R' | head -1 || true)
+if [[ -z $font ]]; then
+  sudo pacman -S --needed ttf-envycoder-nerd
+  fc-cache -f
+  font=$(fc-list -f '%{family[0]}\n' | sort -u | awk 'tolower($0) ~ /envy.*mono/ {print; exit}')
+fi
+[[ -n $font ]] || { echo 'No Envy Code R Mono family found by fontconfig.' >&2; exit 1; }
+python - "$font" <<'PY'
+from pathlib import Path
+import sys
+font=sys.argv[1]
+p=Path('.config/kitty/kitty.conf')
+lines=p.read_text().splitlines()
+for i,line in enumerate(lines):
+    key=line.split()[0] if line.split() else ''
+    if key=='font_family': lines[i]=key+' '+font
+    if key in ('bold_font','italic_font','bold_italic_font'): lines[i]=key+' auto'
+p.write_text('\n'.join(lines)+'\n')
+p=Path('.config/nvim/init.vim')
+p.write_text('\n'.join('set guifont='+font.replace(' ',r'\ ')+':h13' if l.startswith('set guifont=') else l for l in p.read_text().splitlines())+'\n')
+PY
+fc-match "$font"
+sudo pacman -S --needed git fzf ripgrep ranger ctags python-pynvim rust-analyzer typescript-language-server typescript brightnessctl
+nvim --headless '+PlugInstall --sync' +qa
+nvim --headless "+lua for name,p in pairs(vim.g.plugs) do if vim.fn.isdirectory(p.dir)==0 then print('Missing: '..name) vim.cmd('cquit') end end; print(vim.g.colors_name)" +qa
+echo 'Open a new Kitty instance to use the installed font.'
