@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Color picker
+Comment=Pick a screen color and copy its hex value
+Exec=/home/andy/.local/bin/color-picker
+Icon=color-select-symbolic
+Terminal=false
+Categories=Graphics;
+Keywords=Hyprpicker;Eyedropper;Colour;Hex;RGB;

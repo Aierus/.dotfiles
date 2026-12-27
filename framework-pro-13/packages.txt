@@ -11,6 +11,7 @@ grim
 grub
 hyprland
 hyprlauncher
+hyprpicker
 kitty
 libfido2
 libnotify

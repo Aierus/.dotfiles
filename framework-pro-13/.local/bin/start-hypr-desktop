@@ -20,19 +20,20 @@ if [[ ${1:-} == --refresh-launcher ]]; then
         done
     done
     start_once elephant
+    query=${2:-Screenshot}
     found=false
     for _ in {1..30}; do
         sleep 0.2
-        if timeout 2 elephant query 'desktopapplications;Screenshot;10' 2>/dev/null | grep -Fq 'Screenshot'; then
+        if timeout 2 elephant query "desktopapplications;$query;10" 2>/dev/null | grep -Fqi -- "$query"; then
             found=true
             break
         fi
     done
     start_once walker --gapplication-service
     if [[ $found == true ]]; then
-        echo 'Elephant found Screenshot. Open Walker with Super+Space.'
+        echo "Elephant found $query. Open Walker with Super+Space."
     else
-        echo "Screenshot missing from Elephant. See $state/elephant.log" >&2
+        echo "$query missing from Elephant. See $state/elephant.log" >&2
         exit 1
     fi
     exit 0

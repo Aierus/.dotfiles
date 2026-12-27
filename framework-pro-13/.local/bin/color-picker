@@ -1,0 +1,9 @@
+#!/usr/bin/bash
+set -eu
+if ! command -v hyprpicker >/dev/null; then
+    notify-send 'Color picker' 'Install Hyprpicker in Kitty with sudo pacman -S --needed hyprpicker'
+    exit 1
+fi
+# Let Walker disappear before Hyprpicker freezes the screen.
+sleep 0.25
+exec hyprpicker --autocopy
