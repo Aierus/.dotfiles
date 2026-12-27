@@ -1,0 +1,85 @@
+#!/usr/bin/python
+"""Follow terminal web links to Firefox on Hyprland."""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+
+def hypr(*args):
+    return subprocess.check_output(
+        ["hyprctl", *args], stderr=subprocess.DEVNULL, timeout=0.5
+    )
+
+
+def windows():
+    return {
+        w["address"]: w
+        for w in json.loads(hypr("-j", "clients"))
+        if w.get("mapped", True) and not w.get("hidden")
+        and w.get("class", "").lower() in ("firefox", "org.mozilla.firefox")
+        and not w.get("xwaylandOverrideRedirect")
+    }
+
+
+def recent(w):
+    rank = w.get("focusHistoryID", -1)
+    return rank if rank >= 0 else sys.maxsize
+
+
+def follow(before, origin):
+    start = time.monotonic()
+    # A new Firefox process can take longer to map its first window.
+    while time.monotonic() - start < (1 if before else 5):
+        time.sleep(0.08 if before else 0.2)
+        current = windows()
+        changed = [w for a, w in current.items() if a not in before
+                   or w.get("title") != before[a].get("title")
+                   or (w.get("urgent") and not before[a].get("urgent"))]
+        if not current:
+            continue
+        if not changed and len(current) > 1 and time.monotonic() - start < 0.75:
+            continue
+        target = min(changed or current.values(), key=recent)["address"]
+        # Don't take focus back if Firefox or the user already switched away.
+        if json.loads(hypr("-j", "activewindow")).get("address") != origin:
+            return
+        if re.fullmatch(r"0x[0-9a-fA-F]+", target):
+            hypr("dispatch", f'hl.dsp.focus({{window="address:{target}"}})')
+        return
+
+
+def main():
+    args = sys.argv[1:]
+    # Keep child applications on the system URL handler.
+    here = os.path.dirname(os.path.abspath(__file__))
+    os.environ["PATH"] = os.pathsep.join(
+        p for p in os.get_exec_path() if p != here
+    )
+    if os.environ.get("BROWSER") == os.path.join(here, "xdg-open"):
+        del os.environ["BROWSER"]
+    if (len(args) != 1 or not args[0].lower().startswith(("https://", "http://"))
+            or not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")):
+        os.execv("/usr/bin/xdg-open", ["xdg-open", *args])
+    errors = (OSError, ValueError, subprocess.SubprocessError)
+    try:
+        origin = json.loads(hypr("-j", "activewindow")).get("address")
+        before = windows()
+        browser = subprocess.Popen(
+            ["firefox", "--new-tab", args[0]], start_new_session=True,
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+    except errors:
+        os.execv("/usr/bin/xdg-open", ["xdg-open", *args])
+    try:
+        if origin and browser.poll() in (None, 0):
+            follow(before, origin)
+    except errors:
+        # Firefox already received the link. Don't open it again on IPC failure.
+        pass
+
+
+if __name__ == "__main__":
+    main()

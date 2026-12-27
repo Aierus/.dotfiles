@@ -48,6 +48,11 @@ if (( $+widgets[fancy-ctrl-z] )); then
 fi
 
 alias python=python3 py=python3 pip='python3 -m pip' youtube-dl=yt-dlp
+# Follow Firefox links from interactive terminal apps.
+if [[ -n $HYPRLAND_INSTANCE_SIGNATURE && -x ~/.config/kitty/terminal-tools/xdg-open ]]; then
+  path=("$HOME/.config/kitty/terminal-tools" $path)
+  export BROWSER="$HOME/.config/kitty/terminal-tools/xdg-open"
+fi
 alias lf=ranger vim=nvim vimdiff='nvim -d' finder=xdg-open open=xdg-open
 alias cp='cp -i' mv='mv -i' rm='rm -i' df='df -h' free='free -mh'
 alias dotfiles='git -C "$HOME/.dotfiles"' dtig='tig -C "$HOME/.dotfiles"'
