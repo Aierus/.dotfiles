@@ -1,0 +1,118 @@
+#!/usr/bin/bash
+if [ -n "${ZSH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
+set -euo pipefail
+case ${1:-install} in
+  install|check) "$HOME/.local/bin/setup-btrfs-swap" check ;;
+  *) echo 'Usage: setup-framework-resume [install|check]'; exit 1 ;;
+esac
+exec sudo /usr/bin/python -I - "${1:-install}" <<'PY'
+import filecmp, os, shutil, subprocess, sys, tempfile
+from pathlib import Path as P
+
+os.environ['PATH'] = '/usr/bin:/usr/sbin'
+os.umask(0o077)
+def require(ok, message):
+    if not ok:
+        raise SystemExit(message)
+def run(*args):
+    subprocess.run(args, check=True)
+def read(*args):
+    return subprocess.check_output(args, text=True).strip()
+def offset():
+    value = read('btrfs','inspect-internal','map-swapfile','-r','/swap/swapfile')
+    require(value.isdecimal() and int(value)>0, 'Invalid Btrfs offset.')
+    return value
+def matches(path, other):
+    return filecmp.cmp(path, other, shallow=False)
+def replace(path, source):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+        tmp = P(f.name)
+        try:
+            with source.open('rb') as src:
+                shutil.copyfileobj(src, f)
+            if path.is_relative_to('/etc'):
+                os.fchmod(f.fileno(), path.stat().st_mode & 0o777)
+            f.flush()
+            os.fsync(f.fileno())
+            require(matches(tmp, source), 'Staged copy mismatch.')
+            os.replace(tmp, path)
+            os.sync()
+        finally:
+            tmp.unlink(missing_ok=True)
+
+kernel = P('/boot/vmlinuz-linux')
+conf = P('/etc/mkinitcpio.conf')
+fido = P('/etc/mkinitcpio-framework-fido.conf')
+cmds = [P('/etc/kernel/cmdline'), P('/etc/kernel/framework-fido.cmdline')]
+images = [P('/boot/EFI/Linux/arch-linux.efi'), P('/boot/EFI/FrameworkTest/yubikey.efi')]
+paths = [conf, *cmds, *images]
+arg = 'resume=/dev/mapper/root resume_offset=' + offset()
+require(read('findmnt','-nro','FSTYPE','--mountpoint','/boot')=='vfat', 'Mount the EFI partition first.')
+require(all(p.is_file() and not p.is_symlink() for p in paths+[kernel,fido]), 'Unexpected boot files.')
+require(matches(kernel,P('/usr/lib/modules')/os.uname().release/'vmlinuz'), 'Boot the installed kernel first.')
+require(not P('/var/lib/pacman/db.lck').exists(), 'Package transaction in progress.')
+if sys.argv[1]=='check':
+    live=P('/proc/cmdline').read_text().split()
+    require(all(x in live for x in arg.split()) and 'noresume' not in live, 'Running kernel lacks the current resume settings.')
+    require(all(arg in p.read_text() for p in cmds), 'On-disk resume settings differ.')
+    print('Running entry:', 'YubiKey' if any('fido2-device=' in x for x in live) else 'password')
+    print('Running kernel arguments match the current swapfile. Resume still requires a live test.')
+    sys.exit(0)
+
+secure = list(P('/sys/firmware/efi/efivars').glob('SecureBoot-*'))
+require(len(secure)==1 and secure[0].read_bytes()[4:]==b'\0', 'Expected Secure Boot disabled.')
+preset=P('/etc/mkinitcpio.d/linux.preset').read_text()
+require(all(str(p) in preset for p in [*images,fido,cmds[1],kernel]), 'Boot preset changed.')
+require(not list(P('/etc/mkinitcpio.conf.d').glob('*.conf')), 'Review mkinitcpio overrides first.')
+hooks='HOOKS=(base udev autodetect microcode modconf kms keyboard keymap consolefont block encrypt filesystems fsck)'
+require(hooks in conf.read_text().splitlines() and 'block sd-encrypt filesystems' in fido.read_text(), 'Unexpected hooks or already configured.')
+lines=[p.read_text().strip() for p in cmds]
+for line,marker in zip(lines,['cryptdevice=', 'fido2-device=auto']):
+    require(marker in line and 'root=/dev/mapper/root' in line and 'resume' not in line and '\n' not in line, 'Unexpected or already configured command line.')
+backup=P(tempfile.mkdtemp(prefix='framework-resume.',dir='/root'))
+print('Original files backed up in',backup,flush=True)
+for p in paths:
+    shutil.copy2(p,backup/p.name)
+stage=backup/'stage'
+stage.mkdir()
+(stage/conf.name).write_text(conf.read_text().replace(hooks,hooks.replace('encrypt filesystems','encrypt resume filesystems')))
+def inspect(image, expected, modules=()):
+    scratch=stage/"sections"
+    scratch.mkdir(exist_ok=True)
+    run('objcopy', *[f'--dump-section=.{s}={scratch/s}' for s in ('linux','cmdline','initrd')], image,scratch/'inspect.efi')
+    require(matches(scratch/'linux',kernel), f'Kernel mismatch in {image}')
+    actual=(scratch/'cmdline').read_bytes().rstrip(b'\0 \t\r\n').decode()
+    require(actual.split()==expected.split(), f'Command line mismatch in {image}')
+    if modules:
+        contents=read('lsinitcpio','-l',scratch/'initrd')
+        for item in modules:
+            require(item in contents, f'Missing {item} in {image}')
+    for s in ('linux','cmdline','initrd','inspect.efi'):
+        (scratch/s).unlink()
+for i,image in enumerate(images):
+    inspect(image,lines[i])
+    newcmd=stage/cmds[i].name
+    newcmd.write_text(lines[i]+' '+arg+'\n')
+    run('mkinitcpio','--nopost','--kernelimage',kernel,'-k',kernel,'-c',fido if i else stage/conf.name,
+        '--cmdline',newcmd, *([] if i else ['--splash','/usr/share/systemd/bootctl/splash-arch.bmp']), '-U',stage/image.name)
+    required=['systemd-hibernate-resume-generator','systemd-cryptsetup-generator','libcryptsetup-token-systemd-fido2.so'] if i else ['hooks/encrypt','hooks/resume']
+    inspect(stage/image.name,newcmd.read_text(),['usr/lib/systemd/systemd-hibernate-resume',*required])
+    print('Validated',image.name,flush=True)
+require(arg.endswith('='+offset()),'Swapfile changed.')
+require(all(matches(p,backup/p.name) for p in paths), 'Boot files changed during build.')
+require(shutil.disk_usage('/boot').free > sum((stage/p.name).stat().st_size for p in images)+16*1024**2, 'Insufficient EFI space.')
+# Update the alternate entry first, leaving the default intact until last.
+written=[]
+try:
+    for p in [conf,*cmds,images[1],images[0]]:
+        written.append(p)
+        replace(p,stage/p.name)
+    require(all(matches(p,stage/p.name) for p in paths),'Verification of installed files failed.')
+except BaseException:
+    print('Restoring originals from',backup,flush=True)
+    for p in reversed(written):
+        replace(p,backup/p.name)
+    raise
+print('Installed both images with',arg)
+print('Reboot normally and run setup-framework-resume check. Automatic hibernation remains off.')
+PY
