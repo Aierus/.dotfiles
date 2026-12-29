@@ -3,6 +3,12 @@
 Start in **Normal mode**. The leader is `,` (comma). Type keys in sequence.
 Press `,` and pause to see available shortcuts in WhichKey.
 
+## File explorer
+
+Use `Ctrl+B` or `Ctrl+N` to toggle the sidebar and `,fe` to reveal the current file.
+Inside the tree, press `Enter` to open, `a` to create, `r` to rename, `d` to delete,
+or `g?` to see all actions. Press `Ctrl+W l` to return to the editor.
+
 ## Find and edit
 
 | Keys | Action | Keys | Action |
@@ -19,6 +25,9 @@ Use `vif` to select a function body or `vaf` for the whole function.
 Use `vic` and `vac` for classes where supported.
 
 ## Rust, TypeScript and Git
+
+Rust starts with inline hints off. Pause on a variable to see its type in Airline.
+Use `K` for details or `,ih` to toggle hints in this buffer.
 
 | Keys | Action | Keys | Action |
 | --- | --- | --- | --- |

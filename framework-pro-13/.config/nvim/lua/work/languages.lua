@@ -19,16 +19,13 @@ local rust_settings = {
   },
 }
 
-local function hints(_, buf)
-  vim.lsp.inlay_hint.enable(true, { bufnr = buf })
-end
-
 local function setup(capabilities)
+  local rust_attach = require('work.rust_status').attach
   local available = require('work.tools').available
   if available('rustaceanvim') then
     -- The plugin starts rust-analyzer itself, including the workspace root lookup.
     vim.g.rustaceanvim = {
-      server = { capabilities = capabilities, on_attach = hints, default_settings = rust_settings },
+      server = { capabilities = capabilities, on_attach = rust_attach, default_settings = rust_settings },
     }
     vim.api.nvim_create_autocmd('FileType', {
       pattern = 'rust',
@@ -42,7 +39,7 @@ local function setup(capabilities)
   elseif vim.fn.executable('rust-analyzer') == 1 then
     vim.lsp.config('rust_analyzer', {
       cmd = { 'rust-analyzer' }, filetypes = { 'rust' }, root_markers = { 'Cargo.toml' },
-      capabilities = capabilities, on_attach = hints, settings = rust_settings,
+      capabilities = capabilities, on_attach = rust_attach, settings = rust_settings,
     })
     vim.lsp.enable('rust_analyzer')
   end

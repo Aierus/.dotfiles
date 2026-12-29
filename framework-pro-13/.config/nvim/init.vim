@@ -108,9 +108,7 @@ Plug 'styled-components/vim-styled-components'
 Plug 'jbyuki/instant.nvim'
 
 " file navigation
-Plug 'scrooloose/nerdtree'
-Plug 'Xuyuanp/nerdtree-git-plugin'
-Plug 'tiagofumo/vim-nerdtree-syntax-highlight'
+Plug 'nvim-tree/nvim-tree.lua'
 Plug 'ryanoasis/vim-devicons'
 Plug 'junegunn/fzf'
 Plug 'junegunn/fzf.vim'
@@ -127,6 +125,7 @@ Plug 'alvan/vim-closetag'
 " Plug 'ervandew/supertab'
 
 call plug#end()
+lua require("work.plugin_compat")
 
 " highlighting and extras
 syntax on
@@ -172,8 +171,10 @@ set number " line numbers
 set backspace=2
 nnoremap <C-Left> :tabprevious<CR>
 nnoremap <C-Right> :tabnext<CR>
-map gn :bn<cr>
-map gp :bp<cr>
+nnoremap <Tab> :bnext<CR>
+nnoremap <S-Tab> :bprevious<CR>
+" map gn :bn<cr>
+" map gp :bp<cr>
 nnoremap <leader>bd :bd<cr>
 :command FormatJSON %!python -m json.tool
 :command RMEmptyLines :g/^$/d
@@ -206,20 +207,23 @@ let g:airline_powerline_fonts = 1
 " Keep full mode names when Hyprland tiles the terminal below 79 columns.
 if !empty(globpath(&runtimepath, 'autoload/airline/parts.vim'))
   call airline#parts#define_minwidth('mode', 0)
+  function! WorkRustStatus(...) abort
+    if &filetype !=# 'rust' | return | endif
+    let w:airline_section_c = g:airline_section_c
+    if winwidth(0) < 125
+      let w:airline_section_b = ''
+      let w:airline_section_c = '%<%.14t%m%r'
+      let w:airline_section_x = ''
+      let w:airline_section_y = ''
+      let w:airline_section_z = '%l:%c'
+    endif
+    let w:airline_section_c .= "%{get(w:, 'rust_type', '')}"
+  endfunction
+  autocmd User AirlineAfterInit call airline#add_statusline_func('WorkRustStatus')
 endif
 
 " python highlight all
 let g:python_highlight_all = 1
-
-" NERDTree config
-map <C-n> :NERDTreeToggle<CR>
-let NERDTreeShowHidden=1
-let NERDTreeQuitOnOpen=1
-if isdirectory(stdpath('data').'/plugged/nerdtree')
-  autocmd BufWinEnter * silent! NERDTreeMirror
-else
-  nnoremap <C-n> :Lexplore<CR>
-endif
 
 " promptline config
 if isdirectory(stdpath('data').'/plugged/promptline.vim')
@@ -232,7 +236,6 @@ let g:promptline_preset = {
 
 endif
 " vim devicons config
-let g:webdevicons_enable_nerdtree = 1
 let g:webdevicons_enable_airline_tabline = 1
 let g:webdevicons_enable_airline_statusline = 1
 
@@ -417,6 +420,7 @@ nnoremap gr <cmd>lua vim.lsp.buf.references()<CR>
 lua require('work.tools').setup()
 lua require('work_lsp')
 lua require('work.editor')
+lua require('work.explorer')
 lua require('work.format')
 lua require('work.debug')
 lua require('work.tests')

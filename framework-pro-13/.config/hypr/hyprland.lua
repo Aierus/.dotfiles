@@ -248,6 +248,7 @@ hl.config({
 
         touchpad = {
             natural_scroll = true,
+            clickfinger_behavior = true, -- Two-finger press anywhere for right-click.
         },
     },
 })
@@ -278,7 +279,6 @@ hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + SHIFT + ESCAPE", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
-hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))    -- dwindle only
 
@@ -454,8 +454,10 @@ bind("CTRL + ALT + G",function()
     end
 end)
 for _,key in ipairs({"0","E"}) do bind("CTRL + ALT + "..key,dsp.layout("splitratio exact 1")) end
-bind("ALT + R",dsp.layout("rotatesplit -1"))
-bind("SHIFT + ALT + R",dsp.layout("rotatesplit 1"))
+for _,mod in ipairs({"ALT","SUPER"}) do
+    bind(mod.." + R",dsp.layout("rotatesplit -90"))
+    bind("SHIFT + "..mod.." + R",dsp.layout("rotatesplit 90"))
+end
 for _,key in ipairs({"X","Y"}) do bind("SHIFT + ALT + "..key,dsp.layout("swapsplit")) end
 bind("SHIFT + ALT + SPACE",dsp.window.float({action="toggle"}))
 bind("SHIFT + CTRL + ALT + R",dsp.exec_cmd("hyprctl reload"))
