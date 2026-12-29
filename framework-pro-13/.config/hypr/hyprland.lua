@@ -49,13 +49,12 @@ local menu        = "if pgrep -u $(id -u) -x elephant >/dev/null && command -v w
 -- Or execute your favorite apps at launch like this:
 --
 hl.on("hyprland.start", function () 
-  -- Direct sessions need WAYLAND_DISPLAY in the systemd user environment.
-  hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY && systemctl --user start hyprpolkitagent.service")
+  -- Give D-Bus and systemd services the session environment before starting GUI agents.
+  hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP DISPLAY HYPRLAND_INSTANCE_SIGNATURE; systemctl --user start hyprpolkitagent.service gnome-keyring-daemon.service")
   hl.exec_cmd("$HOME/.local/bin/start-hypr-desktop")
   hl.exec_cmd(terminal)
   hl.exec_cmd("waybar & firefox")
 end)
-
 
 -------------------------------
 ---- ENVIRONMENT VARIABLES ----
